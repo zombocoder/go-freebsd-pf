@@ -74,21 +74,23 @@ kernel rejects (`EINVAL` on 15.1; the add-rule path requires a transaction ticke
 Read-only: the rules and anchors pfctl loads with `ether ...` lines can be
 listed, not written.
 
-| Function                    | 13.x / 14.x | 15.x |
-|-----------------------------|:-----------:|:----:|
+| Function                    | 14.x | 15.x |
+|-----------------------------|:----:|:----:|
 | `ListEtherRules(anchor)`    | ✅ `DIOCGETETHRULES` + `DIOCGETETHRULE` | ✅ same |
 | `ListEtherAnchors(anchor)`  | ✅ `DIOCGETETHRULESETS` + `DIOCGETETHRULESET` | ✅ same |
 
-These ioctls exist only as nvlist ioctls, on every supported release, and
-are the same on 14.x and 15.x (base's pfctl uses them on 15 too). A build
-whose headers lack them, or a kernel that does not serve them, returns
-`ErrNotSupported`. `anchor` "" is the main Ethernet ruleset / the top of the
+These ioctls exist only as nvlist ioctls and are the same on 14.x and 15.x
+(base's pfctl uses them on 15 too); CI tests them on 14.5 and 15.1. On
+13.x they exist only in releases whose kernel has Ethernet filtering, and
+13.x is untested. A build whose headers lack them, or a kernel that does
+not serve them, returns `ErrNotSupported`. `anchor` "" is the main Ethernet ruleset / the top of the
 Ethernet anchor tree, which is separate from the filter anchors that
 `ListRules` and `ListAnchors` read. An anchor that does not exist yields no
 rules or anchors rather than an error. `ListEtherAnchors` returns full
 paths (`parent/child`), ready to pass back in to walk the tree.
 
-`EtherRule` fields: rule number, anchor, action (pass/block/match),
+`EtherRule` fields: rule number, anchor, action (pass/block/match;
+`ActionUnknown` for any other kernel value),
 direction, quick, interface and `on !` negation, `bridge-to`, EtherType
 (`proto`), source/destination MAC with mask and negation, the `l3`
 source/destination addresses (address/network or table), anchor call

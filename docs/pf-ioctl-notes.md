@@ -182,7 +182,8 @@ these NV ioctls whenever the struct macro is missing (see
 - `DIOCCLRSTATESNV` / `DIOCKILLSTATESNV`. Request (all keys mandatory except
   `rt_addr` and `nat`): `cmp` {`id`, `creatorid`, `direction`}, `af`,
   `proto`, `src`, `dst`, `ifname`, `label`, `kill_match`. Reply: `killed`.
-- `DIOCGETETHRULES` (Ethernet rules; nvlist only, on every release).
+- `DIOCGETETHRULES` (Ethernet rules; nvlist only, the same on 14.x and
+  15.x and in default and `GOPF_FORCE_NV` builds).
   Request: `anchor`. Reply: `ticket`, `nr` (number of rules). `ENOENT`
   when the Ethernet anchor does not exist.
 - `DIOCGETETHRULE`. Request: `anchor`, `ticket`, `nr`, optional `clear`

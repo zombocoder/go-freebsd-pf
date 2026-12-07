@@ -21,9 +21,14 @@ follows [Semantic Versioning](https://semver.org/).
   labels, `ridentifier`, tags, queue, dummynet pipe/queue, evaluations,
   packets and bytes in/out, and the last match time. Read-only: Ethernet
   rules cannot be written or flushed through the library.
+- `ActionUnknown`: reported as `EtherRule.Action` for a kernel action
+  other than pass, drop or match, so such a rule is never shown as pass.
+  `ValidateRule` rejects it.
 - Both use the nvlist ioctls `DIOCGETETHRULES`/`DIOCGETETHRULE` and
-  `DIOCGETETHRULESETS`/`DIOCGETETHRULESET`, the same on 13.x, 14.x and
-  15.x; a build or kernel without them returns `ErrNotSupported`. An
+  `DIOCGETETHRULESETS`/`DIOCGETETHRULESET`, with the same layout on 14.x
+  and 15.x (tested in CI on 14.5 and 15.1). 13.x releases whose kernel has
+  Ethernet filtering are expected to work but are untested; a build or
+  kernel without the ioctls returns `ErrNotSupported`. An
   Ethernet anchor that does not exist has no rules or children (nil, nil),
   as with `ListRules`.
 

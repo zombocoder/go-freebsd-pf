@@ -103,8 +103,11 @@ walk = func(anchor string) {
         log.Fatal(err)
     }
     for _, child := range children {
-        n, _ := client.ListEtherRules(child)
-        fmt.Printf("%s: %d rules\n", child, len(n))
+        rules, err := client.ListEtherRules(child)
+        if err != nil {
+            log.Fatal(err)
+        }
+        fmt.Printf("%s: %d rules\n", child, len(rules))
         walk(child)
     }
 }
