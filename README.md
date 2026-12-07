@@ -68,6 +68,7 @@ func main() {
 - **Status** -- Query PF status, counters, and debug level
 - **Rules** -- List, add, and manage filter rules with full support for addresses, ports, protocols, and options
 - **Rule options** -- Block policy (`BlockPolicy`: drop, return, return-rst, return-icmp), `Rtable`, TCP flags (`TCPFlags`, `FlagsSA()`), ICMP type/code, dynamic interface addresses (`Address{Interface: "self"}`), address family inferred from the addresses
+- **Anchor rules** -- `Rule{AnchorCall: "myapp/*"}` in a transaction writes pfctl's `anchor "myapp/*"`, so a program can hook its anchor into a ruleset itself
 - **Anchor hook check** -- `Client.MainRulesetHasAnchor(path)` tells whether the main ruleset calls an anchor
 - **Tables** -- Create, delete, and manage PF tables and their address entries
 - **States** -- List, clear, and kill state table entries with filtering support

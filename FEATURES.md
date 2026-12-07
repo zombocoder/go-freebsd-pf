@@ -38,6 +38,7 @@ state-table search/insert/removal counters and the ruleset checksum.
 | `Begin(anchor, rulesets...)`, `Transaction.AddRule/Commit/Rollback` | ✅ `DIOCXBEGIN`, `DIOCBEGINADDRS`, `DIOCADDRULE`, `DIOCXCOMMIT`/`DIOCXROLLBACK` | ✅ same |
 | `ReplaceRules(anchor, rules)`     | ✅ (transaction)              | ✅ (transaction)                |
 | `ClearRules(anchor, ruleset)`     | ✅ (empty transaction)        | ✅ (empty transaction)          |
+| Anchor rules (`Rule.AnchorCall`) via `Transaction.AddRule`/`ReplaceRules` | ✅ `DIOCADDRULE` `anchor_call` | ✅ same |
 | `MainRulesetHasAnchor(path)`      | ✅ `DIOCGETRULES`/`DIOCGETRULE` (main filter ruleset, `anchor_call`) | ✅ `DIOCGETRULENV` |
 | `ListAnchors(path)`               | ✅ `DIOCGETRULESETS`/`DIOCGETRULESET` | ✅ same                 |
 | `Client.AddRule(rule)` (deprecated) | ❌ see note                 | ❌ see note                     |
@@ -52,7 +53,9 @@ rules only; return-rst needs TCP), `Rtable` (nil = no `rtable` option),
 and dynamic interface addresses (`Address{Interface: "self"}`, with
 `IfaceFlags` network/broadcast/peer/noalias). The address family is inferred
 from the addresses when `AF` is unset; contradicting families are rejected.
-`ListRules` reports `Rule.AnchorCall` for anchor rules. Custom return-icmp
+`Rule.AnchorCall` writes an anchor rule (`anchor "x/*"`; leading `/` =
+absolute, else relative to the anchor written to; pass only, no log or keep
+state) and `ListRules` reads it back. Custom return-icmp
 codes and a return-rst TTL are not settable and read back as the bare policy.
 `KeepState` does not add pfctl's default `flags S/SA`; set
 `TCPFlags: FlagsSA()` on TCP pass rules. `TCPFlags` and ICMP type/code on the

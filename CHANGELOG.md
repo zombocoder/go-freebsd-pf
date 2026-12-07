@@ -6,6 +6,34 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Writing anchor rules: `Rule.AnchorCall` is no longer read-only.
+  `Transaction.AddRule` (and `ReplaceRules`) put it into
+  `pfioc_rule.anchor_call`, so a transaction can add pfctl's
+  `anchor "path"` rules, for example the minimal main ruleset
+  `pass all no state` + `anchor "vnetlab/*"`. A leading `/` makes the path
+  absolute, otherwise it is relative to the anchor the rule is added to; a
+  trailing `/*` calls the anchor's children. The rule's match fields
+  (direction, quick, interface, af, proto, addresses, ports, flags, ICMP
+  type, label, rtable) apply as in pfctl. Same `DIOCADDRULE` on 13.x, 14.x
+  and 15.x.
+- `ValidateRule` checks `AnchorCall`: non-empty path shorter than
+  MAXPATHLEN, no NUL, components of 1-63 bytes without whitespace, `*` or a
+  leading `_` (reserved, as in pfctl), no `.`/`..` components (stricter than
+  pfctl, which allows leading `../`), one optional leading `/` and an
+  optional trailing `/*`. As pfctl, it rejects an anchor rule with an action
+  other than pass (`ActionBlock`, `ActionMatch`, a block policy), with `Log`
+  or with `KeepState`.
+
+### Changed
+
+- **Behaviour change:** `Transaction.AddRule`, `ReplaceRules` and
+  `ValidateRule` no longer ignore `Rule.AnchorCall`. A rule read with
+  `ListRules` and written back unchanged now stays an anchor rule (before,
+  it became a plain `pass` rule); code that copied rules and relied on
+  `AnchorCall` being dropped must clear it.
+
 ## [0.4.0] - 2026-11-10
 
 ### Added

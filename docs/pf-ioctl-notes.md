@@ -46,6 +46,8 @@ Typical iteration pattern:
 
 Add a rule to a ruleset. Takes a `struct pfioc_rule` with the `rule` field populated and `ticket` set from a DIOCXBEGIN transaction. The `anchor` field specifies the target anchor (empty string for the main ruleset). The `pool_ticket` field must be the ticket returned by `DIOCBEGINADDRS` (struct `pfioc_pooladdr`): the kernel compares it with its current pool-buffer ticket, so 0 only works until something else (for example `pfctl -f`) has called `DIOCBEGINADDRS`.
 
+`anchor_call` makes the rule an anchor rule (pfctl's `anchor "path"`): the kernel's `pf_kanchor_setup` resolves it against the ruleset the rule is added to (a leading `/` makes it absolute, leading `../` climb up), strips a trailing `/*` into the wildcard flag and creates the called anchor if needed (components must be shorter than `PF_ANCHOR_NAME_SIZE`; the main ruleset itself cannot be called). `DIOCADDRULE` on 15.x still takes the struct and passes `anchor_call` through, as on 13.x/14.x. When the rule is freed (asynchronously, by the purge thread, after the transaction that replaced it) an anchor that nothing references any more and that is empty is removed again; `pfctl -sA` can show it for up to two purge intervals.
+
 ## DIOCXBEGIN / DIOCXCOMMIT / DIOCXROLLBACK
 
 Atomic transaction operations. All three take a `struct pfioc_trans`:
