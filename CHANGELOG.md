@@ -6,6 +6,15 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-07
+
+### Fixed
+
+- v0.5.0 failed to compile on FreeBSD 13.x/14.x: the compile-time check of
+  the anchor parent-path limit used `PF_ANCHOR_MAXPATH`, which only 15.x
+  exports to userland. It now checks `MAXPATHLEN - PF_ANCHOR_NAME_SIZE - 1`
+  (959), which every supported release defines.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added
@@ -204,7 +213,8 @@ follows [Semantic Versioning](https://semver.org/).
   listing/clearing/killing through `/dev/pf` ioctls with cgo, for FreeBSD
   13.x and 14.x.
 
-[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.2.0...v0.3.0

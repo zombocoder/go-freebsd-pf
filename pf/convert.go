@@ -44,7 +44,10 @@ var (
 	_ = [1]int{}[C.PF_TABLE_NAME_SIZE-tableNameSize]
 	_ = [1]int{}[C.MAXPATHLEN-anchorPathSize]
 	_ = [1]int{}[C.PF_ANCHOR_NAME_SIZE-anchorNameSize]
-	_ = [1]int{}[C.PF_ANCHOR_MAXPATH-anchorMaxPath]
+	// PF_ANCHOR_MAXPATH is MAXPATHLEN - PF_ANCHOR_NAME_SIZE - 1 (959). Only
+	// 15.x exports it to userland (<netpfil/pf/pf.h>); 13.x/14.x keep it in
+	// the kernel, so check the expression both export.
+	_ = [1]int{}[(C.MAXPATHLEN-C.PF_ANCHOR_NAME_SIZE-1)-anchorMaxPath]
 )
 
 // ruleToC converts a Go Rule to C pfioc_rule struct.

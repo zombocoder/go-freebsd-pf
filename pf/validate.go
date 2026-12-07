@@ -257,7 +257,7 @@ const (
 	tableNameSize  = 32   // PF_TABLE_NAME_SIZE
 	anchorPathSize = 1024 // MAXPATHLEN
 	anchorNameSize = 64   // PF_ANCHOR_NAME_SIZE
-	anchorMaxPath  = 959  // PF_ANCHOR_MAXPATH
+	anchorMaxPath  = 959  // PF_ANCHOR_MAXPATH (15.x name): MAXPATHLEN - PF_ANCHOR_NAME_SIZE - 1
 )
 
 // checkCString reports whether s fits a C char[size] including its NUL.
