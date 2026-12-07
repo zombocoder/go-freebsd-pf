@@ -84,8 +84,11 @@ func safetyNet() {
 		_ = exec.Command("pfctl", "-a", a, "-F", "rules").Run()
 	}
 	natSafetyNet()
+	flushEther(etherAnchor)
+	flushEther(etherCountAnchor)
 	if pfEnabledByUs {
 		_ = exec.Command("pfctl", "-d").Run()
+		flushEther("")
 		_ = exec.Command("pfctl", "-F", "rules").Run()
 		_ = exec.Command("pfctl", "-F", "nat").Run()
 		pfEnabledByUs = false
