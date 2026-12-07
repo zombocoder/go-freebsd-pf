@@ -43,6 +43,7 @@ var (
 	_ = [1]int{}[C.PF_RULE_LABEL_SIZE-ruleLabelSize]
 	_ = [1]int{}[C.PF_TABLE_NAME_SIZE-tableNameSize]
 	_ = [1]int{}[C.MAXPATHLEN-anchorPathSize]
+	_ = [1]int{}[C.PF_ANCHOR_NAME_SIZE-anchorNameSize]
 )
 
 // ruleToC converts a Go Rule to C pfioc_rule struct.
@@ -51,6 +52,11 @@ func ruleToC(r Rule, anchor string) (C.struct_pfioc_rule, error) {
 	C.memset(unsafe.Pointer(&pr), 0, C.sizeof_struct_pfioc_rule)
 
 	if err := copyStringToC(&pr.anchor[0], "anchor", anchor, C.MAXPATHLEN); err != nil {
+		return pr, err
+	}
+	// An anchor rule: DIOCADDRULE hands anchor_call to pf_kanchor_setup
+	// on every supported release (there is no nvlist add-rule path here).
+	if err := copyStringToC(&pr.anchor_call[0], "anchor call", r.AnchorCall, C.MAXPATHLEN); err != nil {
 		return pr, err
 	}
 

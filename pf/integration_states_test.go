@@ -80,7 +80,7 @@ func safetyNet() {
 		_ = exec.Command("ifconfig", name, "destroy").Run()
 		delete(openTaps, name)
 	}
-	for _, a := range []string{rulesAnchor, statesAnchor, testAnchor} {
+	for _, a := range []string{rulesAnchor, statesAnchor, anchorCallAnchor, testAnchor} {
 		_ = exec.Command("pfctl", "-a", a, "-F", "rules").Run()
 	}
 	natSafetyNet()

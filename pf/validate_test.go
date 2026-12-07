@@ -371,3 +371,80 @@ func TestCheckKillFlags(t *testing.T) {
 		t.Errorf("KillMatch supported: %v", err)
 	}
 }
+
+func TestValidateAnchorCall(t *testing.T) {
+	zero, echo := 0, uint8(8)
+	valid := []Rule{
+		{AnchorCall: "vnetlab/*"},
+		{AnchorCall: "/vnetlab/*"},
+		{AnchorCall: "vnetlab"},
+		{AnchorCall: "vnetlab/underlay"},
+		{AnchorCall: "a-b.c_d/e"},
+		{AnchorCall: strings.Repeat("a", 63)},
+		{AnchorCall: strings.Repeat(strings.Repeat("a", 63)+"/", 15) + strings.Repeat("b", 63)}, // 1023 bytes
+		// The match fields pfctl allows on `anchor "x" ...`.
+		{AnchorCall: "x/*", Direction: DirectionIn, Quick: true, Interface: "em0",
+			AF: AddressFamilyIPv4, Protocol: ProtocolTCP, TCPFlags: FlagsSA(),
+			Source:          Address{Network: &net.IPNet{IP: net.IPv4(10, 0, 0, 0), Mask: net.CIDRMask(8, 32)}},
+			DestinationPort: PortMatcher{Operator: PortOpEq, From: 443},
+			Label:           "hook", Rtable: &zero},
+		{AnchorCall: "x", Protocol: ProtocolICMP, ICMPType: &echo},
+	}
+	for _, r := range valid {
+		if err := ValidateRule(r); err != nil {
+			t.Errorf("ValidateRule(AnchorCall %q): %v", r.AnchorCall, err)
+		}
+	}
+
+	invalid := map[string]Rule{
+		"block action":        {AnchorCall: "x/*", Action: ActionBlock},
+		"match action":        {AnchorCall: "x/*", Action: ActionMatch},
+		"block policy":        {AnchorCall: "x/*", BlockPolicy: BlockPolicyReturn},
+		"log":                 {AnchorCall: "x/*", Log: true},
+		"keep state":          {AnchorCall: "x/*", KeepState: true},
+		"slash only":          {AnchorCall: "/"},
+		"wildcard of main":    {AnchorCall: "/*"},
+		"bare wildcard":       {AnchorCall: "*"},
+		"wildcard mid path":   {AnchorCall: "x/*/y"},
+		"star in name":        {AnchorCall: "x*"},
+		"double wildcard":     {AnchorCall: "x/*/*"},
+		"double leading /":    {AnchorCall: "//x"},
+		"empty component":     {AnchorCall: "x//y"},
+		"trailing slash":      {AnchorCall: "x/"},
+		"dot":                 {AnchorCall: "./x"},
+		"dotdot":              {AnchorCall: "../x"},
+		"reserved":            {AnchorCall: "_pf"},
+		"reserved nested":     {AnchorCall: "x/_y"},
+		"reserved absolute":   {AnchorCall: "/_y/*"},
+		"space":               {AnchorCall: "x y"},
+		"tab":                 {AnchorCall: "x\ty"},
+		"newline":             {AnchorCall: "x\n"},
+		"NUL":                 {AnchorCall: "x\x00y"},
+		"component too long":  {AnchorCall: strings.Repeat("a", 64)},
+		"path at MAXPATHLEN":  {AnchorCall: "/" + strings.Repeat(strings.Repeat("a", 63)+"/", 15) + strings.Repeat("b", 63)}, // 1024 bytes
+		"bad interface still": {AnchorCall: "x", Interface: "em 0"},
+	}
+	for name, r := range invalid {
+		if err := ValidateRule(r); !errors.Is(err, ErrInvalidRule) {
+			t.Errorf("%s: ValidateRule(AnchorCall %q) = %v; want ErrInvalidRule", name, r.AnchorCall, err)
+		}
+	}
+}
+
+// Every path ValidateRule accepts must be one sameAnchorCall (and so
+// MainRulesetHasAnchor) can find again in the kernel's spelling.
+func TestAnchorCallLookupSpelling(t *testing.T) {
+	for _, c := range []struct{ written, kernel string }{
+		{"vnetlab/*", "vnetlab/*"},   // relative, main ruleset
+		{"/vnetlab/*", "/vnetlab/*"}, // absolute
+	} {
+		if err := validateAnchorCallPath(c.written); err != nil {
+			t.Fatalf("%q: %v", c.written, err)
+		}
+		for _, q := range []string{"vnetlab/*", "/vnetlab/*"} {
+			if !sameAnchorCall(c.kernel, q) {
+				t.Errorf("sameAnchorCall(%q, %q) = false", c.kernel, q)
+			}
+		}
+	}
+}

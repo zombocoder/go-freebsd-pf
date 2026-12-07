@@ -206,9 +206,26 @@ type Rule struct {
 	ICMPType *uint8
 	ICMPCode *uint8
 
-	// AnchorCall is set by ListRules on a rule that evaluates an anchor
-	// (pfctl's `anchor "name"`), to the anchor path as the kernel reports it,
-	// including a trailing "/*" for a wildcard. Read-only: AddRule ignores it.
+	// AnchorCall makes the rule an anchor rule, pfctl's `anchor "path"`: the
+	// kernel evaluates the rules of that anchor at this position when the
+	// rule's match fields (Direction, Quick, Interface, AF, Protocol,
+	// addresses, ports, TCPFlags, ICMP type/code, Label, Rtable) match.
+	// Empty means an ordinary rule.
+	//
+	// A leading "/" makes the path absolute (from the main ruleset);
+	// without it the path is relative to the anchor the rule is added to,
+	// which is the same thing in the main ruleset. A trailing "/*" calls
+	// every child anchor of the path instead of the path itself: "x" and
+	// "x/*" are different calls. Each path component must be 1-63 bytes,
+	// without whitespace, "*" or a leading "_" (reserved, as in pfctl);
+	// "." and ".." are rejected (stricter than pfctl, which allows leading
+	// "../"). The whole path must be shorter than MAXPATHLEN (1024).
+	//
+	// An anchor rule has no action of its own: Action must be ActionPass
+	// (the zero value), and Log and KeepState are rejected, as pfctl does.
+	// ListRules sets AnchorCall to the path as the kernel reports it: a
+	// relative call reads back relative to the anchor listed, an absolute
+	// one with its leading "/".
 	AnchorCall string
 
 	// BlockPolicy is the policy of a block rule (drop, return, return-rst,

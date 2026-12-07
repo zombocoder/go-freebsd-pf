@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"unicode"
 )
 
 // ValidateRule checks that a rule has valid fields.
@@ -59,6 +60,68 @@ func ValidateRule(r Rule) error {
 		}
 	}
 
+	return validateAnchorCall(r)
+}
+
+// validateAnchorCall checks Rule.AnchorCall and the fields an anchor rule
+// may carry. pfctl's grammar is `anchor "path" [in|out] [quick] [on if]
+// [af] [proto] [from ... to ...] [filter options]`: no action, no log, and
+// "cannot specify state handling on anchors".
+func validateAnchorCall(r Rule) error {
+	if r.AnchorCall == "" {
+		return nil
+	}
+	if err := validateAnchorCallPath(r.AnchorCall); err != nil {
+		return err
+	}
+	if r.Action != ActionPass {
+		return fmt.Errorf("%w: an anchor rule has no action of its own (use ActionPass, not %v)", ErrInvalidRule, r.Action)
+	}
+	if r.Log {
+		return fmt.Errorf("%w: an anchor rule cannot log", ErrInvalidRule)
+	}
+	if r.KeepState {
+		return fmt.Errorf("%w: cannot specify state handling on an anchor rule", ErrInvalidRule)
+	}
+	return nil
+}
+
+// validateAnchorCallPath checks an anchor-call path (see Rule.AnchorCall):
+// one optional leading "/" (absolute, the spelling sameAnchorCall ignores),
+// components of 1-63 bytes without whitespace, control characters, "*" or a
+// leading "_", no "." or ".." components, an optional trailing "/*", and
+// less than MAXPATHLEN bytes in all.
+func validateAnchorCallPath(path string) error {
+	if path == "" {
+		return fmt.Errorf("%w: empty anchor call", ErrInvalidRule)
+	}
+	if len(path) >= anchorPathSize {
+		return fmt.Errorf("%w: anchor call is too long (max %d bytes)", ErrInvalidRule, anchorPathSize-1)
+	}
+	if strings.IndexByte(path, 0) >= 0 {
+		return fmt.Errorf("%w: anchor call %q contains a NUL byte", ErrInvalidRule, path)
+	}
+	p := strings.TrimPrefix(path, "/")
+	p = strings.TrimSuffix(p, "/*")
+	for _, comp := range strings.Split(p, "/") {
+		switch {
+		case comp == "":
+			return fmt.Errorf("%w: anchor call %q has an empty path component", ErrInvalidRule, path)
+		case len(comp) >= anchorNameSize:
+			return fmt.Errorf("%w: anchor call %q: component %q is too long (max %d bytes)", ErrInvalidRule, path, comp, anchorNameSize-1)
+		case comp == "." || comp == "..":
+			return fmt.Errorf("%w: anchor call %q: %q components are not supported", ErrInvalidRule, path, comp)
+		case comp[0] == '_':
+			return fmt.Errorf("%w: anchor call %q: names beginning with '_' are reserved", ErrInvalidRule, path)
+		case strings.Contains(comp, "*"):
+			return fmt.Errorf("%w: anchor call %q: '*' is only allowed as a trailing \"/*\"", ErrInvalidRule, path)
+		}
+		for _, c := range comp {
+			if c <= ' ' || c == 0x7f || unicode.IsSpace(c) {
+				return fmt.Errorf("%w: anchor call %q contains whitespace or a control character", ErrInvalidRule, path)
+			}
+		}
+	}
 	return nil
 }
 
@@ -187,6 +250,7 @@ const (
 	ruleLabelSize  = 64   // PF_RULE_LABEL_SIZE
 	tableNameSize  = 32   // PF_TABLE_NAME_SIZE
 	anchorPathSize = 1024 // MAXPATHLEN
+	anchorNameSize = 64   // PF_ANCHOR_NAME_SIZE
 )
 
 // checkCString reports whether s fits a C char[size] including its NUL.
