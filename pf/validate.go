@@ -103,6 +103,12 @@ func validateAnchorCallPath(path string) error {
 	}
 	p := strings.TrimPrefix(path, "/")
 	p = strings.TrimSuffix(p, "/*")
+	// pf_create_kanchor refuses a child of a parent whose path is not
+	// shorter than PF_ANCHOR_MAXPATH (MAXPATHLEN - PF_ANCHOR_NAME_SIZE - 1
+	// = 959), so the part before the last component must be shorter.
+	if i := strings.LastIndexByte(p, '/'); i >= anchorMaxPath {
+		return fmt.Errorf("%w: anchor call %q: parent path is too long (max %d bytes)", ErrInvalidRule, path, anchorMaxPath-1)
+	}
 	for _, comp := range strings.Split(p, "/") {
 		switch {
 		case comp == "":
@@ -251,6 +257,7 @@ const (
 	tableNameSize  = 32   // PF_TABLE_NAME_SIZE
 	anchorPathSize = 1024 // MAXPATHLEN
 	anchorNameSize = 64   // PF_ANCHOR_NAME_SIZE
+	anchorMaxPath  = 959  // PF_ANCHOR_MAXPATH
 )
 
 // checkCString reports whether s fits a C char[size] including its NUL.

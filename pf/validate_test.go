@@ -381,7 +381,8 @@ func TestValidateAnchorCall(t *testing.T) {
 		{AnchorCall: "vnetlab/underlay"},
 		{AnchorCall: "a-b.c_d/e"},
 		{AnchorCall: strings.Repeat("a", 63)},
-		{AnchorCall: strings.Repeat(strings.Repeat("a", 63)+"/", 15) + strings.Repeat("b", 63)}, // 1023 bytes
+		// Parent part 958 bytes, the most PF_ANCHOR_MAXPATH (959) allows.
+		{AnchorCall: strings.Repeat(strings.Repeat("a", 63)+"/", 14) + strings.Repeat("a", 62) + "/" + strings.Repeat("b", 63)}, // 1022 bytes
 		// The match fields pfctl allows on `anchor "x" ...`.
 		{AnchorCall: "x/*", Direction: DirectionIn, Quick: true, Interface: "em0",
 			AF: AddressFamilyIPv4, Protocol: ProtocolTCP, TCPFlags: FlagsSA(),
@@ -397,32 +398,33 @@ func TestValidateAnchorCall(t *testing.T) {
 	}
 
 	invalid := map[string]Rule{
-		"block action":        {AnchorCall: "x/*", Action: ActionBlock},
-		"match action":        {AnchorCall: "x/*", Action: ActionMatch},
-		"block policy":        {AnchorCall: "x/*", BlockPolicy: BlockPolicyReturn},
-		"log":                 {AnchorCall: "x/*", Log: true},
-		"keep state":          {AnchorCall: "x/*", KeepState: true},
-		"slash only":          {AnchorCall: "/"},
-		"wildcard of main":    {AnchorCall: "/*"},
-		"bare wildcard":       {AnchorCall: "*"},
-		"wildcard mid path":   {AnchorCall: "x/*/y"},
-		"star in name":        {AnchorCall: "x*"},
-		"double wildcard":     {AnchorCall: "x/*/*"},
-		"double leading /":    {AnchorCall: "//x"},
-		"empty component":     {AnchorCall: "x//y"},
-		"trailing slash":      {AnchorCall: "x/"},
-		"dot":                 {AnchorCall: "./x"},
-		"dotdot":              {AnchorCall: "../x"},
-		"reserved":            {AnchorCall: "_pf"},
-		"reserved nested":     {AnchorCall: "x/_y"},
-		"reserved absolute":   {AnchorCall: "/_y/*"},
-		"space":               {AnchorCall: "x y"},
-		"tab":                 {AnchorCall: "x\ty"},
-		"newline":             {AnchorCall: "x\n"},
-		"NUL":                 {AnchorCall: "x\x00y"},
-		"component too long":  {AnchorCall: strings.Repeat("a", 64)},
-		"path at MAXPATHLEN":  {AnchorCall: "/" + strings.Repeat(strings.Repeat("a", 63)+"/", 15) + strings.Repeat("b", 63)}, // 1024 bytes
-		"bad interface still": {AnchorCall: "x", Interface: "em 0"},
+		"block action":                {AnchorCall: "x/*", Action: ActionBlock},
+		"match action":                {AnchorCall: "x/*", Action: ActionMatch},
+		"block policy":                {AnchorCall: "x/*", BlockPolicy: BlockPolicyReturn},
+		"log":                         {AnchorCall: "x/*", Log: true},
+		"keep state":                  {AnchorCall: "x/*", KeepState: true},
+		"slash only":                  {AnchorCall: "/"},
+		"wildcard of main":            {AnchorCall: "/*"},
+		"bare wildcard":               {AnchorCall: "*"},
+		"wildcard mid path":           {AnchorCall: "x/*/y"},
+		"star in name":                {AnchorCall: "x*"},
+		"double wildcard":             {AnchorCall: "x/*/*"},
+		"double leading /":            {AnchorCall: "//x"},
+		"empty component":             {AnchorCall: "x//y"},
+		"trailing slash":              {AnchorCall: "x/"},
+		"dot":                         {AnchorCall: "./x"},
+		"dotdot":                      {AnchorCall: "../x"},
+		"reserved":                    {AnchorCall: "_pf"},
+		"reserved nested":             {AnchorCall: "x/_y"},
+		"reserved absolute":           {AnchorCall: "/_y/*"},
+		"space":                       {AnchorCall: "x y"},
+		"tab":                         {AnchorCall: "x\ty"},
+		"newline":                     {AnchorCall: "x\n"},
+		"NUL":                         {AnchorCall: "x\x00y"},
+		"component too long":          {AnchorCall: strings.Repeat("a", 64)},
+		"path at MAXPATHLEN":          {AnchorCall: "/" + strings.Repeat(strings.Repeat("a", 63)+"/", 15) + strings.Repeat("b", 63)},        // 1024 bytes
+		"parent at PF_ANCHOR_MAXPATH": {AnchorCall: "/" + strings.Repeat(strings.Repeat("a", 63)+"/", 14) + strings.Repeat("a", 63) + "/b"}, // parent 959 bytes
+		"bad interface still":         {AnchorCall: "x", Interface: "em 0"},
 	}
 	for name, r := range invalid {
 		if err := ValidateRule(r); !errors.Is(err, ErrInvalidRule) {

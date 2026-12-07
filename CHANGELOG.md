@@ -21,7 +21,8 @@ follows [Semantic Versioning](https://semver.org/).
   type, label, rtable) apply as in pfctl. Same `DIOCADDRULE` on 13.x, 14.x
   and 15.x.
 - `ValidateRule` checks `AnchorCall`: non-empty path shorter than
-  MAXPATHLEN, no NUL, components of 1-63 bytes without whitespace, `*` or a
+  MAXPATHLEN whose parent part (everything before the last component) is
+  shorter than PF_ANCHOR_MAXPATH (959), no NUL, components of 1-63 bytes without whitespace, `*` or a
   leading `_` (reserved, as in pfctl), no `.`/`..` components (stricter than
   pfctl, which allows leading `../`), one optional leading `/` and an
   optional trailing `/*`. As pfctl, it rejects an anchor rule with an action
@@ -31,10 +32,19 @@ follows [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - **Behaviour change:** `Transaction.AddRule`, `ReplaceRules` and
-  `ValidateRule` no longer ignore `Rule.AnchorCall`. A rule read with
-  `ListRules` and written back unchanged now stays an anchor rule (before,
-  it became a plain `pass` rule); code that copied rules and relied on
-  `AnchorCall` being dropped must clear it.
+  `ValidateRule` no longer ignore `Rule.AnchorCall`. Before, a rule read
+  with `ListRules` and written back became a plain `pass` rule; now:
+  - if `ValidateRule` accepts its call, it is written as an anchor rule
+    again. Match options this package does not model (`tagged`, `tag`,
+    `os`, `user`/`group`, `probability`, `tos`, `received-on`, ...) are not
+    read back, so the copy can call the anchor for more traffic than the
+    original did, and the rules in that anchor (block rules included) then
+    apply more widely;
+  - if the kernel reports a call the validator rejects, such as `../x` or
+    a bare `*` from a pfctl-loaded nested anchor, `AddRule` and
+    `ReplaceRules` now return `ErrInvalidRule` where they used to succeed.
+  Code that copies rules and relied on `AnchorCall` being dropped must
+  clear it.
 
 ## [0.4.0] - 2026-11-10
 

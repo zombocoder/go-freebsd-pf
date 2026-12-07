@@ -44,6 +44,7 @@ var (
 	_ = [1]int{}[C.PF_TABLE_NAME_SIZE-tableNameSize]
 	_ = [1]int{}[C.MAXPATHLEN-anchorPathSize]
 	_ = [1]int{}[C.PF_ANCHOR_NAME_SIZE-anchorNameSize]
+	_ = [1]int{}[C.PF_ANCHOR_MAXPATH-anchorMaxPath]
 )
 
 // ruleToC converts a Go Rule to C pfioc_rule struct.

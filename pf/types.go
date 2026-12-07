@@ -219,13 +219,22 @@ type Rule struct {
 	// "x/*" are different calls. Each path component must be 1-63 bytes,
 	// without whitespace, "*" or a leading "_" (reserved, as in pfctl);
 	// "." and ".." are rejected (stricter than pfctl, which allows leading
-	// "../"). The whole path must be shorter than MAXPATHLEN (1024).
+	// "../"). The whole path must be shorter than MAXPATHLEN (1024) and
+	// the part before its last component shorter than PF_ANCHOR_MAXPATH
+	// (959), the kernel's limit for a parent anchor; a relative call is
+	// also joined to the transaction's anchor, so a deep one can still get
+	// EINVAL from the kernel.
 	//
 	// An anchor rule has no action of its own: Action must be ActionPass
 	// (the zero value), and Log and KeepState are rejected, as pfctl does.
 	// ListRules sets AnchorCall to the path as the kernel reports it: a
 	// relative call reads back relative to the anchor listed, an absolute
-	// one with its leading "/".
+	// one with its leading "/". Copying a listed rule back is lossy: match
+	// options this package does not model (tagged, os, user, probability,
+	// tos, ...) are dropped, so the copy may call the anchor for more
+	// traffic than the original; and calls the kernel reports but
+	// ValidateRule rejects ("../x", a bare "*") make AddRule fail with
+	// ErrInvalidRule.
 	AnchorCall string
 
 	// BlockPolicy is the policy of a block rule (drop, return, return-rst,
