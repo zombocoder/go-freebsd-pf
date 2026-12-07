@@ -40,7 +40,9 @@ var (
 	// ErrNotSupported is returned when the running kernel does not
 	// implement the ioctl an operation needs. On FreeBSD 15 this happens
 	// for DIOCSTART, DIOCSTOP and DIOCGETSTATESV2 when the kernel is
-	// built without "options COMPAT_FREEBSD14" (GENERIC has it).
+	// built without "options COMPAT_FREEBSD14" (GENERIC has it). The
+	// Ethernet rule listings return it when the headers or the kernel
+	// lack the DIOCGETETH* ioctls.
 	ErrNotSupported = errors.New("pf: operation not supported by this kernel")
 
 	// ErrStatesIncomplete is returned by ListStates when it cannot confirm

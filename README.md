@@ -74,8 +74,47 @@ func main() {
 - **States** -- List, clear, and kill state table entries with filtering support
 - **Transactions** -- Atomic ruleset replacement via DIOCXBEGIN/DIOCXCOMMIT/DIOCXROLLBACK
 - **Anchors** -- Operate on rules within named anchors
+- **Ethernet rules (read-only)** -- `ListEtherRules` and `ListEtherAnchors` list pfctl's `ether` rules and the Ethernet anchor tree
 - **Address families** -- IPv4 and IPv6 support
 - **Validation** -- Rule validation before submission to the kernel
+
+## Ethernet (layer 2) rules
+
+PF's Ethernet rules (`ether pass ...`, `ether anchor "x"` in pf.conf) live
+in their own rulesets and anchor tree, next to the filter rules. The
+library reads them; it does not write them (load them with pfctl).
+
+```go
+// Main Ethernet ruleset ("") and its anchors.
+rules, err := client.ListEtherRules("")
+if err != nil {
+    log.Fatal(err) // errors.Is(err, pf.ErrNotSupported) without the ioctls
+}
+for _, r := range rules {
+    fmt.Println(r.Nr, r.Action, r.Direction, r.Interface, r.Source.MAC,
+        r.AnchorCall, r.Labels, r.Evaluations, r.Packets, r.Bytes)
+}
+
+// Walk the Ethernet anchor tree; ListEtherAnchors returns full paths.
+var walk func(anchor string)
+walk = func(anchor string) {
+    children, err := client.ListEtherAnchors(anchor)
+    if err != nil {
+        log.Fatal(err)
+    }
+    for _, child := range children {
+        n, _ := client.ListEtherRules(child)
+        fmt.Printf("%s: %d rules\n", child, len(n))
+        walk(child)
+    }
+}
+walk("")
+```
+
+`EtherRule` reports action, direction, quick, interface, EtherType, MAC
+addresses with mask, `l3` addresses, anchor call, labels and counters; see
+[FEATURES.md](FEATURES.md#ethernet-layer-2-rules) for the full list and
+what is not decoded.
 
 ## Supported FreeBSD Versions
 
@@ -145,6 +184,8 @@ pf/                  Public API and implementation
   states.go          State listing and killing
   transaction.go     Atomic ruleset transactions
   anchors.go         Anchor listing
+  ether.go           Ethernet (layer 2) rule and anchor listing
+  etherfields.go     Ethernet rule field conversion (portable)
   convert.go         Go <-> C struct conversion
   cgo_freebsd.go     cgo bindings, per-release ioctl selection, nvlist code
   filter.go          State filtering helpers (portable)

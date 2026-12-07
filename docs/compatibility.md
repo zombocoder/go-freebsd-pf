@@ -46,6 +46,8 @@ The package links against libnv on every release; libnv is part of base.
 | Transactions, AddRule        | DIOCXBEGIN, DIOCBEGINADDRS, DIOCADDRULE, DIOCXCOMMIT | same             |
 | ClearRules, ReplaceRules     | DIOCXBEGIN / DIOCXCOMMIT   | same                                       |
 | ListAnchors                  | DIOCGETRULESETS / DIOCGETRULESET | same                                 |
+| ListEtherRules               | DIOCGETETHRULES + DIOCGETETHRULE (nvlist) | same                        |
+| ListEtherAnchors             | DIOCGETETHRULESETS / DIOCGETETHRULESET (nvlist) | same                  |
 | Tables                       | DIOCR*                     | same                                       |
 | ClearStates                  | DIOCCLRSTATES              | DIOCCLRSTATESNV                            |
 | KillStates                   | DIOCKILLSTATES             | DIOCKILLSTATESNV                           |

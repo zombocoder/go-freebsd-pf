@@ -69,6 +69,36 @@ Note: `Client.AddRule` issues `DIOCADDRULE` outside a transaction, which the
 kernel rejects (`EINVAL` on 15.1; the add-rule path requires a transaction ticket on 13.x/14.x too); use `ReplaceRules` or
 `Begin`/`Transaction.AddRule`/`Commit`.
 
+## Ethernet (layer 2) rules
+
+Read-only: the rules and anchors pfctl loads with `ether ...` lines can be
+listed, not written.
+
+| Function                    | 13.x / 14.x | 15.x |
+|-----------------------------|:-----------:|:----:|
+| `ListEtherRules(anchor)`    | ✅ `DIOCGETETHRULES` + `DIOCGETETHRULE` | ✅ same |
+| `ListEtherAnchors(anchor)`  | ✅ `DIOCGETETHRULESETS` + `DIOCGETETHRULESET` | ✅ same |
+
+These ioctls exist only as nvlist ioctls, on every supported release, and
+are the same on 14.x and 15.x (base's pfctl uses them on 15 too). A build
+whose headers lack them, or a kernel that does not serve them, returns
+`ErrNotSupported`. `anchor` "" is the main Ethernet ruleset / the top of the
+Ethernet anchor tree, which is separate from the filter anchors that
+`ListRules` and `ListAnchors` read. An anchor that does not exist yields no
+rules or anchors rather than an error. `ListEtherAnchors` returns full
+paths (`parent/child`), ready to pass back in to walk the tree.
+
+`EtherRule` fields: rule number, anchor, action (pass/block/match),
+direction, quick, interface and `on !` negation, `bridge-to`, EtherType
+(`proto`), source/destination MAC with mask and negation, the `l3`
+source/destination addresses (address/network or table), anchor call
+(`ether anchor "x"`, as the kernel spells it), up to five labels,
+`ridentifier`, `tag`/`tagged` (with negation), `queue`, dummynet
+pipe/queue, evaluations, packets and bytes in/out, and the time of the last
+match. Not decoded: the numeric tag id (`match_tag`), `anchor_relative` and
+`anchor_wildcard` (folded into the anchor call), and the dummynet flags
+other than pipe/queue. Counters are never cleared (`clear` is not sent).
+
 ## Tables
 
 | Function                                   | 13.x / 14.x | 15.x |
@@ -147,5 +177,5 @@ base's pfctl uses on 15, is not implemented.
 ## Not implemented
 
 NAT/RDR/BINAT rule fields (pools, redirections), scrub options, ALTQ/queues,
-source nodes, timeouts and limits, interface flags (`set skip`), Ethernet
-(layer 2) rules, OS fingerprints, and netlink.
+source nodes, timeouts and limits, interface flags (`set skip`), writing
+or flushing Ethernet (layer 2) rules, OS fingerprints, and netlink.

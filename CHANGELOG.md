@@ -6,6 +6,27 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
+### Added
+
+- Reading Ethernet (layer 2) rules, pfctl's `ether ...` rules:
+  `Client.ListEtherRules(anchor)` lists the rules of an Ethernet anchor
+  (`""` = the main Ethernet ruleset) as `EtherRule` values, and
+  `Client.ListEtherAnchors(anchor)` lists the full paths of its child
+  anchors, so the Ethernet anchor tree can be walked. `EtherRule` carries
+  the rule number, action (pass/block/match), direction, quick, interface
+  (and `on !`), `bridge-to`, EtherType, source/destination MAC with mask
+  and negation (`EtherAddress`), the `l3` addresses, the anchor call,
+  labels, `ridentifier`, tags, queue, dummynet pipe/queue, evaluations,
+  packets and bytes in/out, and the last match time. Read-only: Ethernet
+  rules cannot be written or flushed through the library.
+- Both use the nvlist ioctls `DIOCGETETHRULES`/`DIOCGETETHRULE` and
+  `DIOCGETETHRULESETS`/`DIOCGETETHRULESET`, the same on 13.x, 14.x and
+  15.x; a build or kernel without them returns `ErrNotSupported`. An
+  Ethernet anchor that does not exist has no rules or children (nil, nil),
+  as with `ListRules`.
+
 ## [0.5.1] - 2026-12-07
 
 ### Fixed
@@ -213,7 +234,8 @@ follows [Semantic Versioning](https://semver.org/).
   listing/clearing/killing through `/dev/pf` ioctls with cgo, for FreeBSD
   13.x and 14.x.
 
-[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.3.0...v0.4.0

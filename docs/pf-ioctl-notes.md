@@ -182,6 +182,27 @@ these NV ioctls whenever the struct macro is missing (see
 - `DIOCCLRSTATESNV` / `DIOCKILLSTATESNV`. Request (all keys mandatory except
   `rt_addr` and `nat`): `cmp` {`id`, `creatorid`, `direction`}, `af`,
   `proto`, `src`, `dst`, `ifname`, `label`, `kill_match`. Reply: `killed`.
+- `DIOCGETETHRULES` (Ethernet rules; nvlist only, on every release).
+  Request: `anchor`. Reply: `ticket`, `nr` (number of rules). `ENOENT`
+  when the Ethernet anchor does not exist.
+- `DIOCGETETHRULE`. Request: `anchor`, `ticket`, `nr`, optional `clear`
+  (bool, resets the counters; needs a writable descriptor; not sent).
+  Reply (`pf_keth_rule_to_nveth_rule` in `pf_nv.c`, identical in
+  releng/14.5 and releng/15.1): `labels` (string array, 5 entries),
+  `ridentifier`, `nr`, `quick` (bool), `ifname`, `ifnot` (bool),
+  `direction`, `proto` (EtherType), `match_tagname`, `match_tag`,
+  `match_tag_not` (bool), `src`/`dst` {`addr`, `mask` (6-byte binary),
+  `neg` (bool)}, `ipsrc`/`ipdst` (rule addresses), `evaluations`,
+  `packets-in`, `packets-out`, `bytes-in`, `bytes-out`, `timestamp`
+  (`time_second` of the last match), `qname`, `tagname`, `dnpipe`,
+  `dnflags`, `anchor_relative`, `anchor_wildcard`, `bridge_to`, `action`,
+  plus `anchor_call` (`pf_keth_anchor_nvcopyout` in `pf_ruleset.c`).
+  `EBUSY` when the ticket is stale (the ruleset was replaced).
+- `DIOCGETETHRULESETS`. Request: `path`. Reply: `nr` (number of child
+  anchors; for `""` the top-level ones).
+- `DIOCGETETHRULESET`. Request: `path`, `nr`. Reply: `nr`, `name` (the
+  child), `path` (the parent's path, `""` at the top). `EBUSY` when there
+  is no child `nr`.
 - A rule address is {`addr`: {`type`, `iflags`, [`tblname`|`ifname`],
   `addr`: {`addr`: 16-byte binary}, `mask`: {`addr`: ...}}, `port`: [2],
   `neg`, `port_op`}.
