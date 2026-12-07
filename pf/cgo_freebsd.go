@@ -68,7 +68,17 @@ package pf
 #define DIOCGETSTATESV2 _IOWR('D', 93, struct pfioc_states_v2)
 #endif
 
-#if GOPF_STATUS_NV || GOPF_RULE_NV || GOPF_STATES_KILL_NV
+// Ethernet (layer 2) rules are only reachable through nvlist ioctls
+// (DIOCGETETHRULES and friends, added in 13.x and unchanged up to 15.x).
+// Headers without them build stubs that fail with ENOTTY, which Go
+// reports as ErrNotSupported.
+#ifdef DIOCGETETHRULES
+#define GOPF_ETHER 1
+#else
+#define GOPF_ETHER 0
+#endif
+
+#if GOPF_STATUS_NV || GOPF_RULE_NV || GOPF_STATES_KILL_NV || GOPF_ETHER
 // nvlist ioctl plumbing (libnv). nvlist_get_* abort() on a missing key,
 // so every read goes through a helper that checks existence first.
 
@@ -169,7 +179,7 @@ static const nvlist_t *gopf_nv_child(const nvlist_t *nvl, const char *name) {
 }
 #endif
 
-#if GOPF_RULE_NV || GOPF_STATES_KILL_NV
+#if GOPF_RULE_NV || GOPF_STATES_KILL_NV || GOPF_ETHER
 // pf_rule_addr <-> nvlist, the layout of pf_nv.c's
 // pf_rule_addr_to_nvrule_addr / pf_nvrule_addr_to_rule_addr.
 static void gopf_nv_to_rule_addr(const nvlist_t *nvl, struct pf_rule_addr *ra) {
@@ -206,7 +216,9 @@ static void gopf_nv_to_rule_addr(const nvlist_t *nvl, struct pf_rule_addr *ra) {
 	ra->neg = gopf_nv_num(nvl, "neg");
 	ra->port_op = gopf_nv_num(nvl, "port_op");
 }
+#endif
 
+#if GOPF_RULE_NV || GOPF_STATES_KILL_NV
 static nvlist_t *gopf_rule_addr_to_nv(const struct pf_rule_addr *ra) {
 	nvlist_t *nvl, *aw, *a;
 
@@ -234,6 +246,231 @@ static nvlist_t *gopf_rule_addr_to_nv(const struct pf_rule_addr *ra) {
 	nvlist_add_number(nvl, "neg", ra->neg);
 	nvlist_add_number(nvl, "port_op", ra->port_op);
 	return nvl;
+}
+#endif
+
+// Ethernet rules: the decoded DIOCGETETHRULE reply. The kernel's
+// struct pf_keth_rule is kernel-only and libpfctl's pfctl_eth_rule is not
+// in base headers, so the fields this package reads get their own struct.
+struct gopf_eth_addr {
+	uint8_t		addr[6];
+	uint8_t		mask[6];
+	int		neg;
+};
+
+struct gopf_eth_rule {
+	uint32_t		nr;
+	uint32_t		ridentifier;
+	uint8_t			action;
+	uint8_t			direction;
+	uint16_t		proto;
+	int			quick;
+	int			ifnot;
+	int			match_tag_not;
+	uint16_t		dnpipe;
+	uint32_t		dnflags;
+	char			ifname[IFNAMSIZ];
+	char			bridge_to[IFNAMSIZ];
+	struct gopf_eth_addr	src, dst;
+	struct pf_rule_addr	ipsrc, ipdst;
+	char			labels[PF_RULE_MAX_LABEL_COUNT][PF_RULE_LABEL_SIZE];
+	char			tagname[PF_TAG_NAME_SIZE];
+	char			match_tagname[PF_TAG_NAME_SIZE];
+	char			qname[PF_QNAME_SIZE];
+	uint64_t		evaluations;
+	uint64_t		packets[2];
+	uint64_t		bytes[2];
+	uint64_t		timestamp;
+	char			anchor_call[MAXPATHLEN];
+};
+
+#if GOPF_ETHER
+// pf_keth_rule_addr_to_nveth_rule_addr (pf_nv.c): binary addr and mask
+// (ETHER_ADDR_LEN), bool neg.
+static void gopf_eth_addr_from_nv(const nvlist_t *nvl, struct gopf_eth_addr *a) {
+	if (nvl == NULL)
+		return;
+	gopf_nv_bin(nvl, "addr", a->addr, sizeof(a->addr));
+	gopf_nv_bin(nvl, "mask", a->mask, sizeof(a->mask));
+	a->neg = gopf_nv_bool(nvl, "neg");
+}
+
+// gopf_eth_rule_from_nv decodes a DIOCGETETHRULE reply, the layout of
+// pf_nv.c pf_keth_rule_to_nveth_rule() plus the "anchor_call" string of
+// pf_ruleset.c pf_keth_anchor_nvcopyout(). Missing keys read as zero; a
+// reply without "nr" or "action" is not a rule (EBADMSG).
+static int gopf_eth_rule_from_nv(const nvlist_t *nvl, struct gopf_eth_rule *r) {
+	const char *const *labels;
+	size_t n;
+
+	memset(r, 0, sizeof(*r));
+	if (!nvlist_exists_number(nvl, "nr") ||
+	    !nvlist_exists_number(nvl, "action")) {
+		errno = EBADMSG;
+		return -1;
+	}
+	r->nr = gopf_nv_num(nvl, "nr");
+	r->action = gopf_nv_num(nvl, "action");
+	r->direction = gopf_nv_num(nvl, "direction");
+	r->proto = gopf_nv_num(nvl, "proto");
+	r->quick = gopf_nv_bool(nvl, "quick");
+	r->ifnot = gopf_nv_bool(nvl, "ifnot");
+	r->match_tag_not = gopf_nv_bool(nvl, "match_tag_not");
+	r->ridentifier = gopf_nv_num(nvl, "ridentifier");
+	r->dnpipe = gopf_nv_num(nvl, "dnpipe");
+	r->dnflags = gopf_nv_num(nvl, "dnflags");
+	gopf_nv_str(nvl, "ifname", r->ifname, sizeof(r->ifname));
+	gopf_nv_str(nvl, "bridge_to", r->bridge_to, sizeof(r->bridge_to));
+	gopf_nv_str(nvl, "tagname", r->tagname, sizeof(r->tagname));
+	gopf_nv_str(nvl, "match_tagname", r->match_tagname,
+	    sizeof(r->match_tagname));
+	gopf_nv_str(nvl, "qname", r->qname, sizeof(r->qname));
+	gopf_nv_str(nvl, "anchor_call", r->anchor_call, sizeof(r->anchor_call));
+	if (nvlist_exists_string_array(nvl, "labels")) {
+		labels = nvlist_get_string_array(nvl, "labels", &n);
+		for (size_t i = 0; i < n && i < PF_RULE_MAX_LABEL_COUNT; i++)
+			strlcpy(r->labels[i], labels[i], sizeof(r->labels[i]));
+	}
+	gopf_eth_addr_from_nv(gopf_nv_child(nvl, "src"), &r->src);
+	gopf_eth_addr_from_nv(gopf_nv_child(nvl, "dst"), &r->dst);
+	gopf_nv_to_rule_addr(gopf_nv_child(nvl, "ipsrc"), &r->ipsrc);
+	gopf_nv_to_rule_addr(gopf_nv_child(nvl, "ipdst"), &r->ipdst);
+	r->evaluations = gopf_nv_num(nvl, "evaluations");
+	r->packets[0] = gopf_nv_num(nvl, "packets-in");
+	r->packets[1] = gopf_nv_num(nvl, "packets-out");
+	r->bytes[0] = gopf_nv_num(nvl, "bytes-in");
+	r->bytes[1] = gopf_nv_num(nvl, "bytes-out");
+	r->timestamp = gopf_nv_num(nvl, "timestamp");
+	return 0;
+}
+
+// gopf_eth_nv_call runs one of the DIOCGETETH* ioctls with request in
+// (consumed) and returns the reply in *out.
+static int gopf_eth_nv_call(int fd, unsigned long cmd, nvlist_t *in,
+    nvlist_t **out) {
+	int rv, err;
+
+	rv = gopf_nv_ioctl(fd, cmd, in, out);
+	err = errno;
+	nvlist_destroy(in);
+	errno = err;
+	return rv;
+}
+
+// DIOCGETETHRULES (pf_ioctl.c): request "anchor"; reply "ticket", "nr"
+// (number of rules). ENOENT: no such anchor.
+static int pf_get_eth_rules(int fd, const char *anchor, uint32_t *ticket,
+    uint32_t *nr) {
+	nvlist_t *in, *out;
+
+	in = nvlist_create(0);
+	nvlist_add_string(in, "anchor", anchor);
+	if (gopf_eth_nv_call(fd, DIOCGETETHRULES, in, &out) != 0)
+		return -1;
+	*ticket = gopf_nv_num(out, "ticket");
+	*nr = gopf_nv_num(out, "nr");
+	nvlist_destroy(out);
+	return 0;
+}
+
+// DIOCGETETHRULE (pf_ioctl.c): request "anchor", "ticket", "nr" (and an
+// optional "clear", not sent: counters are never reset here). EBUSY: the
+// ruleset changed since DIOCGETETHRULES.
+static int pf_get_eth_rule(int fd, const char *anchor, uint32_t ticket,
+    uint32_t nr, struct gopf_eth_rule *r) {
+	nvlist_t *in, *out;
+	int rv, err;
+
+	in = nvlist_create(0);
+	nvlist_add_string(in, "anchor", anchor);
+	nvlist_add_number(in, "ticket", ticket);
+	nvlist_add_number(in, "nr", nr);
+	if (gopf_eth_nv_call(fd, DIOCGETETHRULE, in, &out) != 0)
+		return -1;
+	rv = gopf_eth_rule_from_nv(out, r);
+	err = errno;
+	nvlist_destroy(out);
+	errno = err;
+	return rv;
+}
+
+// DIOCGETETHRULESETS (pf_ioctl.c): request "path"; reply "nr" (number of
+// child anchors). ENOENT: no such anchor.
+static int pf_get_eth_rulesets(int fd, const char *path, uint32_t *nr) {
+	nvlist_t *in, *out;
+
+	in = nvlist_create(0);
+	nvlist_add_string(in, "path", path);
+	if (gopf_eth_nv_call(fd, DIOCGETETHRULESETS, in, &out) != 0)
+		return -1;
+	*nr = gopf_nv_num(out, "nr");
+	nvlist_destroy(out);
+	return 0;
+}
+
+// DIOCGETETHRULESET (pf_ioctl.c): request "path", "nr"; reply "nr",
+// "name" (the child's name) and "path" (the parent's path). EBUSY: no
+// child nr (the tree changed).
+static int pf_get_eth_ruleset(int fd, const char *path, uint32_t nr,
+    char *name, char *parent) {
+	nvlist_t *in, *out;
+
+	in = nvlist_create(0);
+	nvlist_add_string(in, "path", path);
+	nvlist_add_number(in, "nr", nr);
+	if (gopf_eth_nv_call(fd, DIOCGETETHRULESET, in, &out) != 0)
+		return -1;
+	gopf_nv_str(out, "name", name, PF_ANCHOR_NAME_SIZE);
+	gopf_nv_str(out, "path", parent, MAXPATHLEN);
+	nvlist_destroy(out);
+	return 0;
+}
+
+// gopf_eth_rule_unpack decodes a packed DIOCGETETHRULE reply (unit tests).
+static int gopf_eth_rule_unpack(const void *buf, size_t len,
+    struct gopf_eth_rule *r) {
+	nvlist_t *nvl;
+	int rv, err;
+
+	nvl = nvlist_unpack(buf, len, 0);
+	if (nvl == NULL) {
+		errno = EBADMSG;
+		return -1;
+	}
+	rv = gopf_eth_rule_from_nv(nvl, r);
+	err = errno;
+	nvlist_destroy(nvl);
+	errno = err;
+	return rv;
+}
+#else
+static int pf_get_eth_rules(int fd, const char *anchor, uint32_t *ticket,
+    uint32_t *nr) {
+	errno = ENOTTY;
+	return -1;
+}
+
+static int pf_get_eth_rule(int fd, const char *anchor, uint32_t ticket,
+    uint32_t nr, struct gopf_eth_rule *r) {
+	errno = ENOTTY;
+	return -1;
+}
+
+static int pf_get_eth_rulesets(int fd, const char *path, uint32_t *nr) {
+	errno = ENOTTY;
+	return -1;
+}
+
+static int pf_get_eth_ruleset(int fd, const char *path, uint32_t nr,
+    char *name, char *parent) {
+	errno = ENOTTY;
+	return -1;
+}
+
+static int gopf_eth_rule_unpack(const void *buf, size_t len,
+    struct gopf_eth_rule *r) {
+	errno = ENOTTY;
+	return -1;
 }
 #endif
 
@@ -651,8 +888,22 @@ func ioctlMechanisms() map[string]string {
 		"ClearStates": opClearStates,
 		"KillStates":  opKillStates,
 		"ListStates":  states,
+		"ListEtherRules": pickOp(C.GOPF_ETHER, "DIOCGETETHRULES + DIOCGETETHRULE",
+			"none (no DIOCGETETHRULES in the headers)"),
 	}
 }
+
+// The Ethernet rule values in etherfields.go must match the header.
+var (
+	_ = [1]int{}[C.PF_PASS-pfEthPass]
+	_ = [1]int{}[C.PF_DROP-pfEthDrop]
+	_ = [1]int{}[C.PF_MATCH-pfEthMatch]
+	_ = [1]int{}[C.PF_INOUT-pfEthInOut]
+	_ = [1]int{}[C.PF_IN-pfEthIn]
+	_ = [1]int{}[C.PF_OUT-pfEthOut]
+	_ = [1]int{}[C.PFRULE_DN_IS_PIPE-pfDNIsPipe]
+	_ = [1]int{}[C.PFRULE_DN_IS_QUEUE-pfDNQueue]
+)
 
 // ioctlErr converts a cgo C-function's return + errno into a Go error.
 func ioctlErr(op string, rv C.int, err error) error {
@@ -806,6 +1057,105 @@ func cBool(b bool) C.int {
 func ioctlKillStates(fd int, sk *stateKill) error {
 	rv, err := C.pf_kill_states(C.int(fd), &sk.psk, cBool(sk.nat), cBool(sk.killMatch))
 	return ioctlErr(opKillStates, rv, err)
+}
+
+// Ethernet rule ioctls. They are nvlist-only and absent from some
+// kernels, so "unknown ioctl" becomes ErrNotSupported.
+
+func ioctlGetEthRules(fd int, anchor string) (ticket, nr uint32, err error) {
+	ca := C.CString(anchor)
+	defer C.free(unsafe.Pointer(ca))
+	var t, n C.uint32_t
+	rv, errno := C.pf_get_eth_rules(C.int(fd), ca, &t, &n)
+	return uint32(t), uint32(n), compatUnsupported(ioctlErr("DIOCGETETHRULES", rv, errno))
+}
+
+func ioctlGetEthRule(fd int, anchor string, ticket, nr uint32) (EtherRule, error) {
+	ca := C.CString(anchor)
+	defer C.free(unsafe.Pointer(ca))
+	var r C.struct_gopf_eth_rule
+	rv, errno := C.pf_get_eth_rule(C.int(fd), ca, C.uint32_t(ticket), C.uint32_t(nr), &r)
+	if err := compatUnsupported(ioctlErr("DIOCGETETHRULE", rv, errno)); err != nil {
+		return EtherRule{}, err
+	}
+	return etherRuleFromC(&r), nil
+}
+
+func ioctlGetEthRulesets(fd int, path string) (uint32, error) {
+	cp := C.CString(path)
+	defer C.free(unsafe.Pointer(cp))
+	var n C.uint32_t
+	rv, errno := C.pf_get_eth_rulesets(C.int(fd), cp, &n)
+	return uint32(n), compatUnsupported(ioctlErr("DIOCGETETHRULESETS", rv, errno))
+}
+
+// ioctlGetEthRuleset returns the name of child nr of path and the
+// parent path the kernel reports.
+func ioctlGetEthRuleset(fd int, path string, nr uint32) (name, parent string, err error) {
+	cp := C.CString(path)
+	defer C.free(unsafe.Pointer(cp))
+	var cname [C.PF_ANCHOR_NAME_SIZE]C.char
+	var cparent [C.MAXPATHLEN]C.char
+	rv, errno := C.pf_get_eth_ruleset(C.int(fd), cp, C.uint32_t(nr), &cname[0], &cparent[0])
+	if err := compatUnsupported(ioctlErr("DIOCGETETHRULESET", rv, errno)); err != nil {
+		return "", "", err
+	}
+	return C.GoString(&cname[0]), C.GoString(&cparent[0]), nil
+}
+
+// etherRuleFromPacked decodes a packed DIOCGETETHRULE reply nvlist with
+// the same code as the ioctl path; it lets the unit tests feed recorded
+// or constructed replies.
+func etherRuleFromPacked(b []byte) (EtherRule, error) {
+	if len(b) == 0 {
+		return EtherRule{}, &OpError{Op: "nvlist_unpack", Errno: syscall.EBADMSG}
+	}
+	buf := C.CBytes(b)
+	defer C.free(buf)
+	var r C.struct_gopf_eth_rule
+	rv, errno := C.gopf_eth_rule_unpack(buf, C.size_t(len(b)), &r)
+	if err := ioctlErr("nvlist_unpack", rv, errno); err != nil {
+		return EtherRule{}, err
+	}
+	return etherRuleFromC(&r), nil
+}
+
+// etherRuleFromC converts the decoded reply; Anchor is set by the caller.
+func etherRuleFromC(r *C.struct_gopf_eth_rule) EtherRule {
+	labels := make([]string, len(r.labels))
+	for i := range r.labels {
+		labels[i] = C.GoString(&r.labels[i][0])
+	}
+	pipe, queue := etherDummynet(uint16(r.dnpipe), uint32(r.dnflags))
+	return EtherRule{
+		Nr:           uint32(r.nr),
+		Action:       etherActionFromKernel(uint8(r.action)),
+		Direction:    etherDirectionFromKernel(uint8(r.direction)),
+		Quick:        r.quick != 0,
+		Interface:    C.GoString(&r.ifname[0]),
+		InterfaceNot: r.ifnot != 0,
+		BridgeTo:     C.GoString(&r.bridge_to[0]),
+		EtherType:    uint16(r.proto),
+		Source: etherAddrFromKernel(C.GoBytes(unsafe.Pointer(&r.src.addr[0]), 6),
+			C.GoBytes(unsafe.Pointer(&r.src.mask[0]), 6), r.src.neg != 0),
+		Destination: etherAddrFromKernel(C.GoBytes(unsafe.Pointer(&r.dst.addr[0]), 6),
+			C.GoBytes(unsafe.Pointer(&r.dst.mask[0]), 6), r.dst.neg != 0),
+		IPSource:      addrFromC(&r.ipsrc),
+		IPDestination: addrFromC(&r.ipdst),
+		AnchorCall:    C.GoString(&r.anchor_call[0]),
+		Labels:        etherLabels(labels),
+		Ridentifier:   uint32(r.ridentifier),
+		Tag:           C.GoString(&r.tagname[0]),
+		MatchTag:      C.GoString(&r.match_tagname[0]),
+		MatchTagNot:   r.match_tag_not != 0,
+		Queue:         C.GoString(&r.qname[0]),
+		DNPipe:        pipe,
+		DNQueue:       queue,
+		Evaluations:   uint64(r.evaluations),
+		Packets:       [2]uint64{uint64(r.packets[0]), uint64(r.packets[1])},
+		Bytes:         [2]uint64{uint64(r.bytes[0]), uint64(r.bytes[1])},
+		LastActive:    etherTimestamp(uint64(r.timestamp)),
+	}
 }
 
 // C helper wrappers for struct access

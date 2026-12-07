@@ -465,3 +465,93 @@ type StateFilter struct {
 	// 13.x/14.x build cannot carry it and return ErrNotSupported.
 	KillMatch bool
 }
+
+// EtherAddress is the MAC address match of an Ethernet rule, pfctl's
+// `from 00:11:22:33:44:55`, `from 02:00:00:00:00:00/8` or
+// `from 00:11:22:33:44:55&ff:ff:ff:00:00:00`.
+type EtherAddress struct {
+	// MAC is the address; nil when the rule has none (pfctl's "any"). As
+	// in the kernel, an all-zero address counts as not set.
+	MAC net.HardwareAddr
+	// Mask selects the bits of MAC that must match; ff:ff:ff:ff:ff:ff for
+	// an exact address. nil when MAC is nil.
+	Mask net.HardwareAddr
+	// Negate inverts the match (`from ! 00:11:22:33:44:55`). The kernel
+	// keeps it even without an address; such a rule matches nothing.
+	Negate bool
+}
+
+// IsAny reports whether the address matches every MAC (no address and
+// no negation).
+func (a EtherAddress) IsAny() bool {
+	return a.MAC == nil && !a.Negate
+}
+
+// EtherRule is an Ethernet (layer 2) PF rule, pfctl's `ether ...` rules,
+// as the kernel reports it through DIOCGETETHRULE. It is read-only: this
+// package lists Ethernet rules but cannot write them.
+type EtherRule struct {
+	// Nr is the rule number within its ruleset.
+	Nr uint32
+	// Anchor is the anchor the rule was listed from ("" = main ruleset).
+	Anchor string
+
+	// Action is ActionPass, ActionBlock or ActionMatch, the only actions
+	// the kernel accepts for Ethernet rules. An anchor rule (AnchorCall
+	// set) reports ActionPass.
+	Action    Action
+	Direction Direction
+	Quick     bool
+
+	// Interface is the interface or group the rule applies to ("" = any);
+	// InterfaceNot is pfctl's `on ! ifname`.
+	Interface    string
+	InterfaceNot bool
+	// BridgeTo is the interface of pfctl's `bridge-to` option ("" = none).
+	BridgeTo string
+
+	// EtherType is the EtherType the rule matches (pfctl's `proto`, such
+	// as 0x0800 for IPv4 or 0x0806 for ARP); 0 matches any.
+	EtherType uint16
+
+	Source      EtherAddress
+	Destination EtherAddress
+
+	// IPSource and IPDestination are pfctl's `l3 from ... to ...`: an
+	// address/network or a table, Any when the rule has no l3 match. The
+	// kernel does not store an address family for them; an IPv4 address
+	// is reported as such when its last 12 bytes are zero.
+	IPSource      Address
+	IPDestination Address
+
+	// AnchorCall makes the rule an anchor rule, pfctl's `ether anchor
+	// "path"`, spelled as the kernel reports it: relative to the anchor
+	// listed (with "../" to go up), absolute with a leading "/", with a
+	// trailing "/*" (or "*") for a wildcard call. Inline anchors
+	// (`ether anchor { ... }`) have names starting with "_". Empty for an
+	// ordinary rule.
+	AnchorCall string
+
+	// Labels are the rule's labels in order (at most
+	// PF_RULE_MAX_LABEL_COUNT, 5); nil when it has none.
+	Labels      []string
+	Ridentifier uint32 // pfctl's `ridentifier`, 0 = none
+
+	Tag         string // `tag name`: tag set on matching packets
+	MatchTag    string // `tagged name`
+	MatchTagNot bool   // `! tagged name`
+	Queue       string // `queue name` (ALTQ)
+
+	// DNPipe is the dummynet pipe or queue (`dnpipe N` / `dnqueue N`); 0 =
+	// none. DNQueue is true for dnqueue.
+	DNPipe  uint16
+	DNQueue bool
+
+	// Per-rule statistics.
+	Evaluations uint64
+	Packets     [2]uint64 // [in, out]
+	Bytes       [2]uint64 // [in, out]
+	// LastActive is the last time the rule matched a packet (seconds
+	// resolution); zero if it never did.
+	LastActive time.Time
+}

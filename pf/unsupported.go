@@ -26,6 +26,9 @@ func (c *Client) ListRules(_ RuleQuery) ([]Rule, error) { return nil, ErrUnsuppo
 
 func (c *Client) MainRulesetHasAnchor(_ string) (bool, error) { return false, ErrUnsupportedPlatform }
 
+func (c *Client) ListEtherRules(_ string) ([]EtherRule, error) { return nil, ErrUnsupportedPlatform }
+func (c *Client) ListEtherAnchors(_ string) ([]string, error)  { return nil, ErrUnsupportedPlatform }
+
 // Deprecated: see the FreeBSD implementation; use Begin/Transaction.AddRule.
 func (c *Client) AddRule(_ Rule) error                  { return ErrUnsupportedPlatform }
 func (c *Client) ReplaceRules(_ string, _ []Rule) error { return ErrUnsupportedPlatform }
