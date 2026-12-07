@@ -6,10 +6,14 @@ import (
 )
 
 func TestEtherActionAndDirection(t *testing.T) {
-	for k, want := range map[uint8]Action{0: ActionPass, 1: ActionBlock, 12: ActionMatch} {
+	for k, want := range map[uint64]Action{0: ActionPass, 1: ActionBlock, 12: ActionMatch,
+		2: ActionUnknown, 13: ActionUnknown, 256: ActionUnknown, 1<<32 + 1: ActionUnknown} {
 		if got := etherActionFromKernel(k); got != want {
 			t.Errorf("action %d = %v, want %v", k, got, want)
 		}
+	}
+	if ActionUnknown.String() != "unknown" || ValidateRule(Rule{Action: ActionUnknown}) == nil {
+		t.Error("ActionUnknown must print as unknown and be rejected by ValidateRule")
 	}
 	for k, want := range map[uint8]Direction{0: DirectionAny, 1: DirectionIn, 2: DirectionOut} {
 		if got := etherDirectionFromKernel(k); got != want {

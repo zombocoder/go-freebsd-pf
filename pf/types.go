@@ -12,6 +12,11 @@ const (
 	ActionPass  Action = iota // pass
 	ActionBlock               // block
 	ActionMatch               // match
+
+	// ActionUnknown is reported for a rule read from the kernel whose
+	// action this package does not know (EtherRule.Action), instead of
+	// passing it off as one it does. ValidateRule rejects it.
+	ActionUnknown Action = 255
 )
 
 func (a Action) String() string {
@@ -497,8 +502,9 @@ type EtherRule struct {
 	Anchor string
 
 	// Action is ActionPass, ActionBlock or ActionMatch, the only actions
-	// the kernel accepts for Ethernet rules. An anchor rule (AnchorCall
-	// set) reports ActionPass.
+	// the kernel accepts for Ethernet rules today; any other kernel value
+	// is reported as ActionUnknown, never as pass. An anchor rule
+	// (AnchorCall set) reports ActionPass.
 	Action    Action
 	Direction Direction
 	Quick     bool

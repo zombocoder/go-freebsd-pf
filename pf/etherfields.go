@@ -21,15 +21,18 @@ const (
 )
 
 // etherActionFromKernel maps an Ethernet rule action. The kernel only
-// accepts pass, drop and match (pf_nveth_rule_to_keth_rule).
-func etherActionFromKernel(a uint8) Action {
+// accepts pass, drop and match (pf_nveth_rule_to_keth_rule); anything else
+// is ActionUnknown, so a future action is never shown as pass.
+func etherActionFromKernel(a uint64) Action {
 	switch a {
+	case pfEthPass:
+		return ActionPass
 	case pfEthDrop:
 		return ActionBlock
 	case pfEthMatch:
 		return ActionMatch
 	default:
-		return ActionPass
+		return ActionUnknown
 	}
 }
 

@@ -125,7 +125,7 @@ func TestListEtherRulesAndAnchors(t *testing.T) {
 	}
 	child, err := c.ListEtherAnchors(etherAnchor)
 	if err != nil || len(child) != 1 || child[0] != etherAnchor+"/child" {
-		t.Errorf("ListEtherAnchors(%s) = %q, %v; want [%s/child]", etherAnchor, child, err, etherAnchor)
+		t.Fatalf("ListEtherAnchors(%s) = %q, %v; want [%s/child]", etherAnchor, child, err, etherAnchor)
 	}
 	// A leading "/" names the same anchor.
 	if abs, err := c.ListEtherAnchors("/" + etherAnchor); err != nil || len(abs) != 1 || abs[0] != child[0] {

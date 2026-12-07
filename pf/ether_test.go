@@ -260,6 +260,10 @@ func TestEtherRuleFromNVMinimal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
+	unknown, err := etherRuleFromPacked(new(nvList).num("nr", 0).num("action", 1<<32).pack())
+	if err != nil || unknown.Action != ActionUnknown {
+		t.Errorf("action 1<<32: %v, %v; want ActionUnknown", unknown.Action, err)
+	}
 	if got.Action != ActionMatch || got.Direction != DirectionAny || got.Labels != nil ||
 		!got.Source.IsAny() || !got.Destination.IsAny() || !got.IPSource.Any ||
 		!got.IPDestination.Any || !got.LastActive.IsZero() || got.AnchorCall != "" {

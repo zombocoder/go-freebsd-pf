@@ -261,7 +261,7 @@ struct gopf_eth_addr {
 struct gopf_eth_rule {
 	uint32_t		nr;
 	uint32_t		ridentifier;
-	uint8_t			action;
+	uint64_t		action;
 	uint8_t			direction;
 	uint16_t		proto;
 	int			quick;
@@ -1129,7 +1129,7 @@ func etherRuleFromC(r *C.struct_gopf_eth_rule) EtherRule {
 	pipe, queue := etherDummynet(uint16(r.dnpipe), uint32(r.dnflags))
 	return EtherRule{
 		Nr:           uint32(r.nr),
-		Action:       etherActionFromKernel(uint8(r.action)),
+		Action:       etherActionFromKernel(uint64(r.action)),
 		Direction:    etherDirectionFromKernel(uint8(r.direction)),
 		Quick:        r.quick != 0,
 		Interface:    C.GoString(&r.ifname[0]),
