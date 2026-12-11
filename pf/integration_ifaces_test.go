@@ -33,20 +33,30 @@ func findInterface(t *testing.T, c *Client, name string) (Interface, bool) {
 	return Interface{}, false
 }
 
+// The skip flag is set on a cloned loopback made for the test, never on
+// lo0: pfctl on 14.x cannot clear it again (its pfctl_adjust_skip_ifaces
+// skips entries whose pfik_ifp is NULL, and the 14.x kernel always
+// reports NULL there), and a skipped lo0 would break the other tests.
 func TestListInterfacesSkip(t *testing.T) {
 	c := openClient(t)
 	defer c.Close()
+
+	out, err := exec.Command("ifconfig", "lo", "create").Output()
+	if err != nil {
+		t.Fatalf("ifconfig lo create: %v", err)
+	}
+	lo := strings.TrimSpace(string(out))
+	defer func() { _ = exec.Command("ifconfig", lo, "destroy").Run() }()
 	defer loadMainRuleset(t, "\n")
 
-	loadMainRuleset(t, "set skip on lo0\n")
-	i, ok := findInterface(t, c, "lo0")
+	loadMainRuleset(t, "set skip on "+lo+"\n")
+	i, ok := findInterface(t, c, lo)
 	if !ok || !i.Skip {
-		t.Fatalf("after set skip on lo0: lo0 = %+v (found %v), want Skip", i, ok)
+		t.Fatalf("after set skip on %s: %+v (found %v), want Skip", lo, i, ok)
 	}
-	loadMainRuleset(t, "\n")
 	i, ok = findInterface(t, c, "lo0")
 	if !ok || i.Skip {
-		t.Fatalf("after an empty ruleset: lo0 = %+v (found %v), want no Skip", i, ok)
+		t.Fatalf("lo0 = %+v (found %v), want listed without Skip", i, ok)
 	}
 }
 
