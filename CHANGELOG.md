@@ -6,6 +6,8 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-11
+
 ### Added
 
 - Tables inside a rule transaction: `RuleSetTable` as a `Begin` argument
@@ -273,7 +275,8 @@ follows [Semantic Versioning](https://semver.org/).
   listing/clearing/killing through `/dev/pf` ioctls with cgo, for FreeBSD
   13.x and 14.x.
 
-[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.4.0...v0.5.0
