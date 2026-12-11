@@ -49,6 +49,28 @@ func Open(opts Options) (*Client, error) {
 	}, nil
 }
 
+// NewClient returns a Client over f, an already open /dev/pf descriptor,
+// for a process that cannot open the device itself: one attached to a
+// jail with no devfs, say, that was handed the descriptor at spawn. pf
+// ioctls act in the VNET of the thread that makes them, not of the
+// process that opened the device, so such a Client acts on the PF of the
+// caller's own VNET.
+//
+// f must be open for reading and writing. NewClient checks that it
+// answers a read-only status ioctl; nil, or a descriptor that is not
+// /dev/pf, is refused (nil with ErrInvalidArgument) and f is left open
+// for the caller. On success the Client owns f: Close closes it.
+func NewClient(f *os.File) (*Client, error) {
+	if f == nil {
+		return nil, fmt.Errorf("%w: nil file", ErrInvalidArgument)
+	}
+	fd := int(f.Fd())
+	if _, err := ioctlGetStatus(fd); err != nil {
+		return nil, fmt.Errorf("pf: %s is not a usable /dev/pf descriptor: %w", f.Name(), err)
+	}
+	return &Client{fd: fd, file: f}, nil
+}
+
 // OpenDefault opens /dev/pf with default options.
 func OpenDefault() (*Client, error) {
 	return Open(Options{})

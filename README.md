@@ -64,6 +64,7 @@ func main() {
 
 ## Features
 
+- **Open from a descriptor** -- `pf.NewClient(f)` wraps an already open `/dev/pf`, for a process that cannot open the device itself (for example one attached to a VNET jail with no devfs). pf ioctls act in the VNET of the calling thread, so the Client acts on the caller's own VNET, not the opener's
 - **Enable/Disable PF** -- Start and stop the packet filter
 - **Status** -- Query PF status, counters, and debug level
 - **Rules** -- List, add, and manage filter rules with full support for addresses, ports, protocols, and options

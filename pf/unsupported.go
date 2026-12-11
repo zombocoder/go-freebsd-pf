@@ -2,7 +2,10 @@
 
 package pf
 
-import "net"
+import (
+	"net"
+	"os"
+)
 
 // Options configures the PF client.
 type Options struct {
@@ -11,6 +14,11 @@ type Options struct {
 
 // Client provides access to the FreeBSD PF firewall.
 type Client struct{}
+
+// NewClient is unsupported on this platform.
+func NewClient(_ *os.File) (*Client, error) {
+	return nil, ErrUnsupportedPlatform
+}
 
 func Open(_ Options) (*Client, error)      { return nil, ErrUnsupportedPlatform }
 func OpenDefault() (*Client, error)        { return nil, ErrUnsupportedPlatform }
