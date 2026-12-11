@@ -6,6 +6,19 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-11
+
+### Added
+
+- `NewClient(f *os.File)`: a `Client` over an already open `/dev/pf`
+  descriptor, for a process that cannot open the device itself, such as
+  one attached to a VNET jail without devfs that was handed the
+  descriptor at spawn. pf ioctls act in the calling thread's VNET, so the
+  Client acts on the PF of the caller's VNET, not the opener's. The
+  descriptor must answer the status ioctl; `nil` is refused with
+  `ErrInvalidArgument` and any other refused file is left open for the
+  caller. On success `Close` closes it.
+
 ## [0.7.0] - 2026-12-11
 
 ### Added
@@ -275,7 +288,8 @@ follows [Semantic Versioning](https://semver.org/).
   listing/clearing/killing through `/dev/pf` ioctls with cgo, for FreeBSD
   13.x and 14.x.
 
-[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.0...v0.5.1
