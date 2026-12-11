@@ -22,6 +22,10 @@ func (c *Client) IsEnabled() (bool, error) { return false, ErrUnsupportedPlatfor
 func (c *Client) Status() (*Status, error) { return nil, ErrUnsupportedPlatform }
 func (c *Client) ClearStatus() error       { return ErrUnsupportedPlatform }
 
+func (c *Client) ListInterfaces() ([]Interface, error) { return nil, ErrUnsupportedPlatform }
+func (c *Client) SetReassemble(_ Reassemble) error     { return ErrUnsupportedPlatform }
+func (c *Client) Reassemble() (Reassemble, error)      { return Reassemble{}, ErrUnsupportedPlatform }
+
 func (c *Client) ListRules(_ RuleQuery) ([]Rule, error) { return nil, ErrUnsupportedPlatform }
 
 func (c *Client) MainRulesetHasAnchor(_ string) (bool, error) { return false, ErrUnsupportedPlatform }
@@ -62,5 +66,8 @@ func (c *Client) KillStates(_ StateFilter) (int, error)     { return 0, ErrUnsup
 type Transaction struct{}
 
 func (tx *Transaction) AddRule(_ Rule) error { return ErrUnsupportedPlatform }
-func (tx *Transaction) Commit() error        { return ErrUnsupportedPlatform }
-func (tx *Transaction) Rollback() error      { return ErrUnsupportedPlatform }
+func (tx *Transaction) DefineTable(_ Table, _ []TableAddress) error {
+	return ErrUnsupportedPlatform
+}
+func (tx *Transaction) Commit() error   { return ErrUnsupportedPlatform }
+func (tx *Transaction) Rollback() error { return ErrUnsupportedPlatform }

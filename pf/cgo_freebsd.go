@@ -78,7 +78,17 @@ package pf
 #define GOPF_ETHER 0
 #endif
 
-#if GOPF_STATUS_NV || GOPF_RULE_NV || GOPF_STATES_KILL_NV || GOPF_ETHER
+// DIOCSETREASS and the status nvlist's "reass" ("set reassemble") came
+// with FreeBSD 14.0.
+#ifdef DIOCSETREASS
+#define GOPF_REASS 1
+#else
+#define GOPF_REASS 0
+#define PF_REASS_ENABLED 0x01
+#define PF_REASS_NODF 0x02
+#endif
+
+#if GOPF_STATUS_NV || GOPF_RULE_NV || GOPF_STATES_KILL_NV || GOPF_ETHER || GOPF_REASS
 // nvlist ioctl plumbing (libnv). nvlist_get_* abort() on a missing key,
 // so every read goes through a helper that checks existence first.
 
@@ -692,6 +702,77 @@ static int pf_table_clr_addrs(int fd, struct pfioc_table *pt) {
 	return ioctl(fd, DIOCRCLRADDRS, pt);
 }
 
+static int pf_table_ina_define(int fd, struct pfioc_table *pt) {
+	return ioctl(fd, DIOCRINADEFINE, pt);
+}
+
+// gopf_get_ifaces lists PF's interfaces and interface groups
+// (DIOCIGETIFACES) into a C-allocated buffer of *n pfi_kif entries; on
+// return *n is the number the kernel has, which may exceed the buffer.
+static int gopf_get_ifaces(int fd, struct pfi_kif *buf, int *n) {
+	struct pfioc_iface io;
+	int rv;
+
+	memset(&io, 0, sizeof(io));
+	io.pfiio_buffer = buf;
+	io.pfiio_esize = sizeof(struct pfi_kif);
+	io.pfiio_size = *n;
+	rv = ioctl(fd, DIOCIGETIFACES, &io);
+	if (rv == 0)
+		*n = io.pfiio_size;
+	return rv;
+}
+
+static const char *gopf_kif_name(struct pfi_kif *buf, int i) {
+	return buf[i].pfik_name;
+}
+
+static int gopf_kif_skip(struct pfi_kif *buf, int i) {
+	return (buf[i].pfik_flags & PFI_IFLAG_SKIP) != 0;
+}
+
+// gopf_set_reass / gopf_get_reass: "set reassemble". The fixed struct
+// pf_status has no reass field, so the getter always reads the status
+// nvlist. Without the ioctl, or without "reass" in the reply, they fail
+// with ENOTTY, which the Go side reports as ErrNotSupported.
+#if GOPF_REASS
+static int gopf_set_reass(int fd, u_int32_t v) {
+	return ioctl(fd, DIOCSETREASS, &v);
+}
+
+static int gopf_get_reass(int fd, u_int32_t *v) {
+	nvlist_t *in, *out;
+	int rv, err;
+
+	in = nvlist_create(0);
+	rv = gopf_nv_ioctl(fd, DIOCGETSTATUSNV, in, &out);
+	err = errno;
+	nvlist_destroy(in);
+	if (rv != 0) {
+		errno = err;
+		return -1;
+	}
+	if (!nvlist_exists_number(out, "reass")) {
+		nvlist_destroy(out);
+		errno = ENOTTY;
+		return -1;
+	}
+	*v = (u_int32_t)nvlist_get_number(out, "reass");
+	nvlist_destroy(out);
+	return 0;
+}
+#else
+static int gopf_set_reass(int fd, u_int32_t v) {
+	errno = ENOTTY;
+	return -1;
+}
+
+static int gopf_get_reass(int fd, u_int32_t *v) {
+	errno = ENOTTY;
+	return -1;
+}
+#endif
+
 static int pf_get_states_v2(int fd, struct pfioc_states_v2 *ps) {
 	return ioctl(fd, DIOCGETSTATESV2, ps);
 }
@@ -903,6 +984,8 @@ var (
 	_ = [1]int{}[C.PF_OUT-pfEthOut]
 	_ = [1]int{}[C.PFRULE_DN_IS_PIPE-pfDNIsPipe]
 	_ = [1]int{}[C.PFRULE_DN_IS_QUEUE-pfDNQueue]
+	_ = [1]int{}[C.PF_REASS_ENABLED-pfReassEnabled]
+	_ = [1]int{}[C.PF_REASS_NODF-pfReassNoDF]
 )
 
 // ioctlErr converts a cgo C-function's return + errno into a Go error.
@@ -993,6 +1076,61 @@ func ioctlXRollback(fd int, pt *C.struct_pfioc_trans) error {
 func ioctlTableAdd(fd int, pt *C.struct_pfioc_table) error {
 	rv, err := C.pf_table_add(C.int(fd), pt)
 	return ioctlErr("DIOCRADDTABLES", rv, err)
+}
+
+func ioctlTableInaDefine(fd int, pt *C.struct_pfioc_table) error {
+	rv, err := C.pf_table_ina_define(C.int(fd), pt)
+	return ioctlErr("DIOCRINADEFINE", rv, err)
+}
+
+// ioctlGetIfaces returns PF's interfaces. The kernel reports how many it
+// has; the buffer is grown and the call retried until they all fit.
+func ioctlGetIfaces(fd int) ([]Interface, error) {
+	n := C.int(0)
+	if rv, err := C.gopf_get_ifaces(C.int(fd), nil, &n); rv != 0 {
+		return nil, ioctlErr("DIOCIGETIFACES", rv, err)
+	}
+	for {
+		capacity := n + 8
+		buf := (*C.struct_pfi_kif)(C.calloc(C.size_t(capacity), C.size_t(C.sizeof_struct_pfi_kif)))
+		if buf == nil {
+			return nil, &OpError{Op: "DIOCIGETIFACES", Err: ErrInvalidArgument}
+		}
+		got := capacity
+		rv, err := C.gopf_get_ifaces(C.int(fd), buf, &got)
+		if rv != 0 {
+			C.free(unsafe.Pointer(buf))
+			return nil, ioctlErr("DIOCIGETIFACES", rv, err)
+		}
+		if got > capacity {
+			C.free(unsafe.Pointer(buf))
+			n = got
+			continue
+		}
+		out := make([]Interface, int(got))
+		for i := range out {
+			out[i] = Interface{
+				Name: C.GoString(C.gopf_kif_name(buf, C.int(i))),
+				Skip: C.gopf_kif_skip(buf, C.int(i)) != 0,
+			}
+		}
+		C.free(unsafe.Pointer(buf))
+		return out, nil
+	}
+}
+
+func ioctlSetReass(fd int, v uint32) error {
+	rv, err := C.gopf_set_reass(C.int(fd), C.u_int32_t(v))
+	return compatUnsupported(ioctlErr("DIOCSETREASS", rv, err))
+}
+
+func ioctlGetReass(fd int) (uint32, error) {
+	var v C.u_int32_t
+	rv, err := C.gopf_get_reass(C.int(fd), &v)
+	if e := compatUnsupported(ioctlErr("DIOCGETSTATUSNV", rv, err)); e != nil {
+		return 0, e
+	}
+	return uint32(v), nil
 }
 
 func ioctlTableDel(fd int, pt *C.struct_pfioc_table) error {

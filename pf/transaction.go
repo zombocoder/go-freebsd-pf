@@ -51,6 +51,7 @@ static int pf_do_xrollback(int fd, struct pfioc_trans *pt) {
 */
 import "C"
 import (
+	"fmt"
 	"sync"
 	"unsafe"
 )
@@ -127,12 +128,15 @@ func (tx *Transaction) AddRule(rule Rule) error {
 	tx.client.mu.Lock()
 	defer tx.client.mu.Unlock()
 
+	ticket, ok := tx.elemTicket(RuleSetFilter)
+	if !ok {
+		return fmt.Errorf("%w: transaction has no RuleSetFilter element", ErrInvalidArgument)
+	}
 	pr, err := ruleToC(rule, tx.anchor)
 	if err != nil {
 		return err
 	}
-	elem := C.trans_elem(tx.ctrans, 0)
-	pr.ticket = elem.ticket
+	pr.ticket = ticket
 	poolTicket, err := ioctlBeginAddrs(tx.client.fd)
 	if err != nil {
 		return err
@@ -140,6 +144,66 @@ func (tx *Transaction) AddRule(rule Rule) error {
 	pr.pool_ticket = poolTicket
 
 	return ioctlAddRule(tx.client.fd, &pr)
+}
+
+// DefineTable loads table t with exactly addrs into the transaction. On
+// Commit the table becomes active, with these addresses, in the same
+// kernel step as the transaction's rules; Rollback discards it. An empty
+// addrs defines an empty table. Tables of the anchor that the transaction
+// does not define keep their addresses. Defining the same table twice in
+// one transaction keeps the second definition.
+//
+// t.Flags replaces the table's user flags (unlike CreateTable, persist is
+// not added). A table that no rule references and that is not
+// TableFlagPersist is dropped by the kernel on Commit, and Commit still
+// succeeds: give such a table TableFlagPersist.
+//
+// The transaction must have been begun with RuleSetTable. t.Anchor must be
+// empty (meaning the transaction's anchor) or equal to it, and t.Flags may
+// carry only TableFlagPersist, TableFlagConst and TableFlagCounters.
+// Invalid arguments are refused with ErrInvalidArgument before any ioctl.
+func (tx *Transaction) DefineTable(t Table, addrs []TableAddress) error {
+	tx.mu.Lock()
+	defer tx.mu.Unlock()
+
+	if tx.closed {
+		return ErrTransactionClosed
+	}
+	ticket, hasTable := tx.elemTicket(RuleSetTable)
+	if err := validateDefineTable(tx.anchor, hasTable, t, addrs); err != nil {
+		return err
+	}
+
+	tx.client.mu.Lock()
+	defer tx.client.mu.Unlock()
+
+	t.Anchor = tx.anchor
+	ct, err := cPfrTable(t)
+	if err != nil {
+		return err
+	}
+	// One element at least, so the buffer is never NULL; pfrio_size says
+	// how many are used.
+	n := len(addrs)
+	buf := C.calloc(C.size_t(max(n, 1)), C.size_t(C.sizeof_struct_pfr_addr))
+	if buf == nil {
+		return &OpError{Op: "DefineTable", Err: ErrInvalidArgument}
+	}
+	defer C.free(buf)
+	for i, a := range addrs {
+		ca := cPfrAddr(a)
+		C.memcpy(unsafe.Add(buf, i*int(C.sizeof_struct_pfr_addr)), unsafe.Pointer(&ca), C.sizeof_struct_pfr_addr)
+	}
+
+	var pt C.struct_pfioc_table
+	C.memset(unsafe.Pointer(&pt), 0, C.sizeof_struct_pfioc_table)
+	pt.pfrio_table = ct
+	pt.pfrio_buffer = buf
+	pt.pfrio_esize = C.int(C.sizeof_struct_pfr_addr)
+	pt.pfrio_size = C.int(n)
+	pt.pfrio_ticket = ticket
+	pt.pfrio_flags = C.PFR_FLAG_ADDRSTOO
+	return ioctlTableInaDefine(tx.client.fd, &pt)
 }
 
 // Commit commits the transaction, making all added rules active atomically.
@@ -181,6 +245,20 @@ func (tx *Transaction) Rollback() error {
 	tx.ctrans = nil
 	return e
 }
+
+// elemTicket returns the ticket of the transaction element for rs.
+func (tx *Transaction) elemTicket(rs RuleSet) (C.u_int32_t, bool) {
+	for i := range tx.rulesets {
+		if tx.rulesets[i] == rs {
+			return C.trans_elem(tx.ctrans, C.int(i)).ticket, true
+		}
+	}
+	return 0, false
+}
+
+// kernelRuleSetTable is PF_RULESET_TABLE from the headers, for the test
+// that pins RuleSetTable to it (test files cannot use cgo).
+func kernelRuleSetTable() RuleSet { return RuleSet(C.PF_RULESET_TABLE) }
 
 // ticket returns the ticket for the first ruleset. Used by ClearRules.
 func (tx *Transaction) ticket() C.u_int32_t {

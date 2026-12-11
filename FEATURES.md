@@ -25,6 +25,8 @@ case below cannot be tested in CI.
 | `Status()`      | ✅ `DIOCGETSTATUS`      | ✅ `DIOCGETSTATUSNV`                    |
 | `IsEnabled()`   | ✅ (via `Status`)       | ✅ (via `Status`)                       |
 | `ClearStatus()` | ✅ `DIOCCLRSTATUS`      | ✅ `DIOCCLRSTATUS`                      |
+| `ListInterfaces()` (names and `set skip` flags) | ✅ `DIOCIGETIFACES` | ✅ same |
+| `SetReassemble(Reassemble)`, `Reassemble()` | ✅ 14.x: `DIOCSETREASS`, `DIOCGETSTATUSNV` `reass`; 13.x: `ErrNotSupported` | ✅ same |
 
 `Status` returns running flag, since, debug level, host id, status interface,
 state and source-node counts, the PFRES counters (`pfctl -s info` "Counters"),
@@ -36,6 +38,7 @@ state-table search/insert/removal counters and the ruleset checksum.
 |-----------------------------------|------------------------------|--------------------------------|
 | `ListRules(RuleQuery)`            | ✅ `DIOCGETRULES` + `DIOCGETRULE` | ✅ `DIOCGETRULES` + `DIOCGETRULENV` |
 | `Begin(anchor, rulesets...)`, `Transaction.AddRule/Commit/Rollback` | ✅ `DIOCXBEGIN`, `DIOCBEGINADDRS`, `DIOCADDRULE`, `DIOCXCOMMIT`/`DIOCXROLLBACK` | ✅ same |
+| Tables in a transaction: `Begin(anchor, RuleSetFilter, RuleSetTable)`, `Transaction.DefineTable(table, addrs)` | ✅ `DIOCXBEGIN` (`PF_RULESET_TABLE`), `DIOCRINADEFINE` | ✅ same |
 | `ReplaceRules(anchor, rules)`     | ✅ (transaction)              | ✅ (transaction)                |
 | `ClearRules(anchor, ruleset)`     | ✅ (empty transaction)        | ✅ (empty transaction)          |
 | Anchor rules (`Rule.AnchorCall`) via `Transaction.AddRule`/`ReplaceRules` | ✅ `DIOCADDRULE` `anchor_call` | ✅ same |
@@ -179,5 +182,6 @@ base's pfctl uses on 15, is not implemented.
 ## Not implemented
 
 NAT/RDR/BINAT rule fields (pools, redirections), scrub options, ALTQ/queues,
-source nodes, timeouts and limits, interface flags (`set skip`), writing
+source nodes, timeouts and limits, setting interface flags (`set skip`;
+`ListInterfaces` reads them), scrub rules, writing
 or flushing Ethernet (layer 2) rules, OS fingerprints, and netlink.

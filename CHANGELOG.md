@@ -6,6 +6,40 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Tables inside a rule transaction: `RuleSetTable` as a `Begin` argument
+  opens a table transaction for the anchor, and
+  `Transaction.DefineTable(table, addrs)` loads a table with exactly
+  `addrs` (`DIOCRINADEFINE`, always with `PFR_FLAG_ADDRSTOO`, so an empty
+  list defines an empty table). On `Commit` the defined tables become
+  active together with the transaction's rules, in one kernel step;
+  `Rollback` discards them. Tables of the anchor that the transaction does
+  not define keep their addresses. The table's flags replace its user
+  flags (persist is not added, unlike `CreateTable`): a table that no rule
+  references and that is not `TableFlagPersist` is dropped by the kernel
+  on `Commit`. The table's anchor must be the
+  transaction's (or empty), its flags only persist, const and counters,
+  and every address a host or a network with a canonical mask; otherwise
+  `ErrInvalidArgument` before any ioctl.
+- `Client.SetReassemble(Reassemble{Enabled, NoDF})` and
+  `Client.Reassemble()`: pfctl's `set reassemble [yes|no] [no-df]`
+  (`DIOCSETREASS`; read back from the status nvlist's `reass`, also on
+  builds that use the struct status ioctl). `NoDF` without `Enabled` is
+  refused with `ErrInvalidArgument`, since the kernel would silently store
+  "off". `ErrNotSupported` before FreeBSD 14.0.
+- `Client.ListInterfaces()`: PF's interfaces and interface groups with
+  their `set skip` flag (`Interface{Name, Skip}`, `DIOCIGETIFACES`), so a
+  caller can check that no interface bypasses its rules. Read-only.
+
+### Fixed
+
+- `Transaction.AddRule` used the ticket of the transaction's first
+  element, so a transaction begun with another ruleset first (for
+  example `Begin(anchor, RuleSetTable, RuleSetFilter)`) failed with
+  `EBUSY`. It now uses the `RuleSetFilter` element's ticket, and returns
+  `ErrInvalidArgument` when the transaction has none.
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
