@@ -450,3 +450,51 @@ func TestAnchorCallLookupSpelling(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateDefineTable(t *testing.T) {
+	const txAnchor = "vnetfabric/x"
+	_, n4, _ := net.ParseCIDR("198.51.100.0/24")
+	_, n6, _ := net.ParseCIDR("2001:db8::/64")
+	ok := Table{Name: "sg_web"}
+	host := []TableAddress{{IP: net.ParseIP("192.0.2.1")}}
+	cases := []struct {
+		name     string
+		hasTable bool
+		t        Table
+		addrs    []TableAddress
+		wantErr  bool
+	}{
+		{"no table element", false, ok, host, true},
+		{"bad name", true, Table{Name: "a b"}, host, true},
+		{"other anchor", true, Table{Name: "sg_web", Anchor: "other"}, host, true},
+		{"empty anchor", true, ok, host, false},
+		{"same anchor", true, Table{Name: "sg_web", Anchor: txAnchor}, host, false},
+		{"active flag", true, Table{Name: "sg_web", Flags: TableFlagActive}, host, true},
+		{"user flags", true, Table{Name: "sg_web", Flags: TableFlagPersist | TableFlagConst | TableFlagCounters}, host, false},
+		{"empty address", true, ok, []TableAddress{{}}, true},
+		{"non-canonical mask", true, ok, []TableAddress{{Network: &net.IPNet{IP: net.ParseIP("192.0.2.0").To4(), Mask: net.IPMask{255, 0, 255, 0}}}}, true},
+		{"networks", true, ok, []TableAddress{{Network: n4}, {Network: n6}}, false},
+		{"no addresses", true, ok, nil, false},
+	}
+	for _, c := range cases {
+		err := validateDefineTable(txAnchor, c.hasTable, c.t, c.addrs)
+		if c.wantErr {
+			if !errors.Is(err, ErrInvalidArgument) {
+				t.Errorf("%s: err = %v, want ErrInvalidArgument", c.name, err)
+			}
+		} else if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+		}
+	}
+}
+
+func TestValidateReassemble(t *testing.T) {
+	for _, r := range []Reassemble{{}, {Enabled: true}, {Enabled: true, NoDF: true}} {
+		if err := validateReassemble(r); err != nil {
+			t.Errorf("%+v: %v", r, err)
+		}
+	}
+	if err := validateReassemble(Reassemble{NoDF: true}); !errors.Is(err, ErrInvalidArgument) {
+		t.Errorf("NoDF without Enabled: err = %v, want ErrInvalidArgument", err)
+	}
+}

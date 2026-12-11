@@ -283,7 +283,29 @@ const (
 	RuleSetNAT    RuleSet = 2
 	RuleSetBINAT  RuleSet = 3
 	RuleSetRDR    RuleSet = 4
+	// RuleSetTable (PF_RULESET_TABLE) is not a rule set: as a Begin
+	// argument it opens a table transaction for the anchor, so that
+	// Transaction.DefineTable can load tables that become active with
+	// the transaction's rules on Commit.
+	RuleSetTable RuleSet = 6
 )
+
+// Reassemble is PF's "set reassemble" setting: IPv4 fragment reassembly
+// when no scrub rule exists (Enabled), and clearing the don't-fragment bit
+// of reassembled packets (NoDF, "set reassemble yes no-df"). IPv6
+// fragments are always reassembled.
+type Reassemble struct {
+	Enabled bool
+	NoDF    bool
+}
+
+// Interface is one of PF's interfaces or interface groups ("all", "lo",
+// "lo0", ...), as `pfctl -s Interfaces` lists them. Skip is set when
+// `set skip on` covers it: PF does not filter packets on that interface.
+type Interface struct {
+	Name string
+	Skip bool
+}
 
 // RuleQuery specifies which rules to retrieve.
 type RuleQuery struct {

@@ -203,6 +203,65 @@ func validateAnchorName(name string) error {
 	return nil
 }
 
+// tableUserFlags are the table flags a caller may set (PFR_TFLAG_USRMASK).
+const tableUserFlags = TableFlagPersist | TableFlagConst | TableFlagCounters
+
+// validateDefineTable checks Transaction.DefineTable's arguments: the
+// transaction must have a RuleSetTable element, t must belong to the
+// transaction's anchor (empty means that anchor), carry only user flags,
+// and every address must be a host or a network with a canonical mask.
+func validateDefineTable(txAnchor string, hasTable bool, t Table, addrs []TableAddress) error {
+	if !hasTable {
+		return fmt.Errorf("%w: transaction has no RuleSetTable element", ErrInvalidArgument)
+	}
+	if err := ValidateTableName(t.Name); err != nil {
+		return err
+	}
+	if t.Anchor != "" && t.Anchor != txAnchor {
+		return fmt.Errorf("%w: table anchor %q is not the transaction's anchor %q", ErrInvalidArgument, t.Anchor, txAnchor)
+	}
+	if t.Flags&^tableUserFlags != 0 {
+		return fmt.Errorf("%w: table flags %#x: only persist, const and counters may be set", ErrInvalidArgument, uint32(t.Flags))
+	}
+	for i, a := range addrs {
+		if err := validateTableAddress(a); err != nil {
+			return fmt.Errorf("address %d: %w", i, err)
+		}
+	}
+	return nil
+}
+
+// validateTableAddress checks that a is a host address or a network with
+// a canonical mask of its own family.
+func validateTableAddress(a TableAddress) error {
+	if a.Network != nil {
+		_, bits := a.Network.Mask.Size()
+		ip4 := a.Network.IP.To4()
+		switch {
+		case bits == 0:
+			return fmt.Errorf("%w: network %v has a non-canonical mask", ErrInvalidArgument, a.Network)
+		case ip4 != nil && bits != 32:
+			return fmt.Errorf("%w: IPv4 network %v has a %d-bit mask", ErrInvalidArgument, a.Network, bits)
+		case ip4 == nil && (a.Network.IP.To16() == nil || bits != 128):
+			return fmt.Errorf("%w: network %v is not IPv4 or IPv6", ErrInvalidArgument, a.Network)
+		}
+		return nil
+	}
+	if a.IP == nil || a.IP.To16() == nil {
+		return fmt.Errorf("%w: table address has neither IP nor Network", ErrInvalidArgument)
+	}
+	return nil
+}
+
+// validateReassemble refuses NoDF without Enabled, which the kernel would
+// silently store as "reassembly off".
+func validateReassemble(r Reassemble) error {
+	if r.NoDF && !r.Enabled {
+		return fmt.Errorf("%w: reassemble NoDF requires Enabled", ErrInvalidArgument)
+	}
+	return nil
+}
+
 // ValidateTableName checks a table name.
 func ValidateTableName(name string) error {
 	if name == "" {

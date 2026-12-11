@@ -42,6 +42,8 @@ The package links against libnv on every release; libnv is part of base.
 | Enable / Disable             | DIOCSTART / DIOCSTOP       | DIOCSTART / DIOCSTOP (kernel: `COMPAT_FREEBSD14` only) |
 | Status / IsEnabled           | DIOCGETSTATUS              | DIOCGETSTATUSNV                            |
 | ClearStatus                  | DIOCCLRSTATUS              | DIOCCLRSTATUS                              |
+| ListInterfaces               | DIOCIGETIFACES             | same                                       |
+| SetReassemble / Reassemble   | DIOCSETREASS / DIOCGETSTATUSNV `reass` (14.x; 13.x: ErrNotSupported) | same |
 | ListRules                    | DIOCGETRULES + DIOCGETRULE | DIOCGETRULES + DIOCGETRULENV               |
 | Transactions, AddRule        | DIOCXBEGIN, DIOCBEGINADDRS, DIOCADDRULE, DIOCXCOMMIT | same             |
 | ClearRules, ReplaceRules     | DIOCXBEGIN / DIOCXCOMMIT   | same                                       |
@@ -49,6 +51,7 @@ The package links against libnv on every release; libnv is part of base.
 | ListEtherRules               | DIOCGETETHRULES + DIOCGETETHRULE (nvlist) | same                        |
 | ListEtherAnchors             | DIOCGETETHRULESETS / DIOCGETETHRULESET (nvlist) | same                  |
 | Tables                       | DIOCR*                     | same                                       |
+| Transaction.DefineTable      | DIOCXBEGIN (PF_RULESET_TABLE element), DIOCRINADEFINE | same            |
 | ClearStates                  | DIOCCLRSTATES              | DIOCCLRSTATESNV                            |
 | KillStates                   | DIOCKILLSTATES             | DIOCKILLSTATESNV                           |
 | ListStates                   | DIOCGETSTATESV2            | DIOCGETSTATESV2 (kernel: `COMPAT_FREEBSD14` only) |
