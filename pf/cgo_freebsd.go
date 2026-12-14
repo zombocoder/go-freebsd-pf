@@ -549,6 +549,27 @@ static int pf_stop(int fd) {
 	return ioctl(fd, DIOCSTOP);
 }
 
+static int pf_get_limit(int fd, int index, unsigned int *limit) {
+	struct pfioc_limit pl;
+	int rv;
+
+	memset(&pl, 0, sizeof(pl));
+	pl.index = index;
+	rv = ioctl(fd, DIOCGETLIMIT, &pl);
+	if (rv == 0)
+		*limit = pl.limit;
+	return rv;
+}
+
+static int pf_set_limit(int fd, int index, unsigned int limit) {
+	struct pfioc_limit pl;
+
+	memset(&pl, 0, sizeof(pl));
+	pl.index = index;
+	pl.limit = limit;
+	return ioctl(fd, DIOCSETLIMIT, &pl);
+}
+
 static int pf_clear_status(int fd) {
 	return ioctl(fd, DIOCCLRSTATUS);
 }
@@ -986,6 +1007,10 @@ var (
 	_ = [1]int{}[C.PFRULE_DN_IS_QUEUE-pfDNQueue]
 	_ = [1]int{}[C.PF_REASS_ENABLED-pfReassEnabled]
 	_ = [1]int{}[C.PF_REASS_NODF-pfReassNoDF]
+	_ = [1]int{}[C.PF_LIMIT_STATES-int(LimitStates)]
+	_ = [1]int{}[C.PF_LIMIT_SRC_NODES-int(LimitSrcNodes)]
+	_ = [1]int{}[C.PF_LIMIT_FRAGS-int(LimitFrags)]
+	_ = [1]int{}[C.PF_LIMIT_TABLE_ENTRIES-int(LimitTableEntries)]
 )
 
 // ioctlErr converts a cgo C-function's return + errno into a Go error.
@@ -1019,6 +1044,20 @@ func ioctlGetStatus(fd int) (C.struct_pf_status, error) {
 	var s C.struct_pf_status
 	rv, err := C.pf_get_status(C.int(fd), &s)
 	return s, ioctlErr(opGetStatus, rv, err)
+}
+
+func ioctlGetLimit(fd int, l Limit) (uint32, error) {
+	var v C.uint
+	rv, err := C.pf_get_limit(C.int(fd), C.int(l), &v)
+	if e := ioctlErr("DIOCGETLIMIT", rv, err); e != nil {
+		return 0, e
+	}
+	return uint32(v), nil
+}
+
+func ioctlSetLimit(fd int, l Limit, n uint32) error {
+	rv, err := C.pf_set_limit(C.int(fd), C.int(l), C.uint(n))
+	return ioctlErr("DIOCSETLIMIT", rv, err)
 }
 
 func ioctlClearStatus(fd int) error {

@@ -1,6 +1,7 @@
 package pf
 
 import (
+	"fmt"
 	"net"
 	"time"
 )
@@ -297,6 +298,33 @@ const (
 type Reassemble struct {
 	Enabled bool
 	NoDF    bool
+}
+
+// Limit names one of PF's memory limits, as "set limit" does.
+type Limit int
+
+// The limits every supported release has. They match PF_LIMIT_* in
+// <netpfil/pf/pf.h>.
+const (
+	LimitStates       Limit = iota // "set limit states"
+	LimitSrcNodes                  // "set limit src-nodes"
+	LimitFrags                     // "set limit frags"
+	LimitTableEntries              // "set limit table-entries"
+	limitMax
+)
+
+func (l Limit) String() string {
+	switch l {
+	case LimitStates:
+		return "states"
+	case LimitSrcNodes:
+		return "src-nodes"
+	case LimitFrags:
+		return "frags"
+	case LimitTableEntries:
+		return "table-entries"
+	}
+	return fmt.Sprintf("Limit(%d)", int(l))
 }
 
 // Interface is one of PF's interfaces or interface groups ("all", "lo",

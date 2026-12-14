@@ -33,6 +33,8 @@ func (c *Client) ClearStatus() error       { return ErrUnsupportedPlatform }
 func (c *Client) ListInterfaces() ([]Interface, error) { return nil, ErrUnsupportedPlatform }
 func (c *Client) SetReassemble(_ Reassemble) error     { return ErrUnsupportedPlatform }
 func (c *Client) Reassemble() (Reassemble, error)      { return Reassemble{}, ErrUnsupportedPlatform }
+func (c *Client) Limit(_ Limit) (uint32, error)        { return 0, ErrUnsupportedPlatform }
+func (c *Client) SetLimit(_ Limit, _ uint32) error     { return ErrUnsupportedPlatform }
 
 func (c *Client) ListRules(_ RuleQuery) ([]Rule, error) { return nil, ErrUnsupportedPlatform }
 

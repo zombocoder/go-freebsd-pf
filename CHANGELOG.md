@@ -6,6 +6,19 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-14
+
+### Added
+
+- `Limit(l)` and `SetLimit(l, n)`: read and set one of PF's memory limits
+  (`LimitStates`, `LimitSrcNodes`, `LimitFrags`, `LimitTableEntries`) in
+  the calling thread's VNET (`DIOCGETLIMIT`, `DIOCSETLIMIT`), as
+  `pfctl -s memory` and `set limit` do. Unlike loading `set limit` with
+  `pfctl -O -f -`, which also resets every option the input does not set
+  (on FreeBSD 15.1 it clears `set skip on lo0`, even with `-m`),
+  `SetLimit` changes only the limit it names. An unknown limit is refused
+  with `ErrInvalidArgument`.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added
@@ -288,7 +301,8 @@ follows [Semantic Versioning](https://semver.org/).
   listing/clearing/killing through `/dev/pf` ioctls with cgo, for FreeBSD
   13.x and 14.x.
 
-[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.5.1...v0.6.0

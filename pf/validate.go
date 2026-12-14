@@ -262,6 +262,13 @@ func validateReassemble(r Reassemble) error {
 	return nil
 }
 
+func validateLimit(l Limit) error {
+	if l < 0 || l >= limitMax {
+		return fmt.Errorf("%w: unknown limit %d", ErrInvalidArgument, int(l))
+	}
+	return nil
+}
+
 // ValidateTableName checks a table name.
 func ValidateTableName(name string) error {
 	if name == "" {
