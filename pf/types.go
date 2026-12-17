@@ -327,6 +327,42 @@ func (l Limit) String() string {
 	return fmt.Sprintf("Limit(%d)", int(l))
 }
 
+// SyncookiesMode is PF's "set syncookies" mode.
+type SyncookiesMode int
+
+const (
+	SyncookiesNever    SyncookiesMode = iota // "set syncookies never"
+	SyncookiesAlways                         // "set syncookies always"
+	SyncookiesAdaptive                       // "set syncookies adaptive"
+	syncookiesModeMax
+)
+
+func (m SyncookiesMode) String() string {
+	switch m {
+	case SyncookiesNever:
+		return "never"
+	case SyncookiesAlways:
+		return "always"
+	case SyncookiesAdaptive:
+		return "adaptive"
+	}
+	return fmt.Sprintf("SyncookiesMode(%d)", int(m))
+}
+
+// Syncookies is PF's syncookie setting in one VNET. HighWater and
+// LowWater are numbers of half-open states, not the percentages pfctl
+// takes: adaptive mode turns syncookies on when the half-open states
+// reach HighWater and off again below LowWater. The kernel keeps them in
+// every mode and requires LowWater < HighWater in every mode.
+// HalfOpenStates is the VNET's count of half-open states when read;
+// SetSyncookies ignores it.
+type Syncookies struct {
+	Mode           SyncookiesMode
+	HighWater      uint32
+	LowWater       uint32
+	HalfOpenStates uint32
+}
+
 // Interface is one of PF's interfaces or interface groups ("all", "lo",
 // "lo0", ...), as `pfctl -s Interfaces` lists them. Skip is set when
 // `set skip on` covers it: PF does not filter packets on that interface.

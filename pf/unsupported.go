@@ -35,6 +35,8 @@ func (c *Client) SetReassemble(_ Reassemble) error     { return ErrUnsupportedPl
 func (c *Client) Reassemble() (Reassemble, error)      { return Reassemble{}, ErrUnsupportedPlatform }
 func (c *Client) Limit(_ Limit) (uint32, error)        { return 0, ErrUnsupportedPlatform }
 func (c *Client) SetLimit(_ Limit, _ uint32) error     { return ErrUnsupportedPlatform }
+func (c *Client) Syncookies() (Syncookies, error)      { return Syncookies{}, ErrUnsupportedPlatform }
+func (c *Client) SetSyncookies(_ Syncookies) error     { return ErrUnsupportedPlatform }
 
 func (c *Client) ListRules(_ RuleQuery) ([]Rule, error) { return nil, ErrUnsupportedPlatform }
 

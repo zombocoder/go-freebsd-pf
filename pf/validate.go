@@ -262,6 +262,16 @@ func validateReassemble(r Reassemble) error {
 	return nil
 }
 
+func validateSyncookies(s Syncookies) error {
+	if s.Mode < 0 || s.Mode >= syncookiesModeMax {
+		return fmt.Errorf("%w: unknown syncookies mode %d", ErrInvalidArgument, int(s.Mode))
+	}
+	if s.LowWater >= s.HighWater {
+		return fmt.Errorf("%w: syncookies low water %d not below high water %d", ErrInvalidArgument, s.LowWater, s.HighWater)
+	}
+	return nil
+}
+
 func validateLimit(l Limit) error {
 	if l < 0 || l >= limitMax {
 		return fmt.Errorf("%w: unknown limit %d", ErrInvalidArgument, int(l))

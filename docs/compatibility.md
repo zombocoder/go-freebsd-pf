@@ -44,6 +44,7 @@ The package links against libnv on every release; libnv is part of base.
 | ClearStatus                  | DIOCCLRSTATUS              | DIOCCLRSTATUS                              |
 | ListInterfaces               | DIOCIGETIFACES             | same                                       |
 | SetReassemble / Reassemble   | DIOCSETREASS / DIOCGETSTATUSNV `reass` (14.x; 13.x: ErrNotSupported) | same |
+| SetSyncookies / Syncookies   | DIOCSETSYNCOOKIES / DIOCGETSYNCOOKIES (nvlist) | same                    |
 | ListRules                    | DIOCGETRULES + DIOCGETRULE | DIOCGETRULES + DIOCGETRULENV               |
 | Transactions, AddRule        | DIOCXBEGIN, DIOCBEGINADDRS, DIOCADDRULE, DIOCXCOMMIT | same             |
 | ClearRules, ReplaceRules     | DIOCXBEGIN / DIOCXCOMMIT   | same                                       |

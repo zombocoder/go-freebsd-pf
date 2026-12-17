@@ -6,6 +6,21 @@ follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-17
+
+### Added
+
+- `Syncookies()` and `SetSyncookies(s)`: read and set "set syncookies" in
+  the calling thread's VNET (`DIOCGETSYNCOOKIES`, `DIOCSETSYNCOOKIES`):
+  the mode (`SyncookiesNever`, `SyncookiesAlways`, `SyncookiesAdaptive`)
+  and the adaptive watermarks as numbers of half-open states (not
+  pfctl's percentages of the state limit); `Syncookies` also returns the
+  current count of half-open states. `SetSyncookies` changes nothing
+  else. The kernel requires `LowWater < HighWater` in every mode, so a
+  setting that is not ordered, or an unknown mode, is refused with
+  `ErrInvalidArgument` before any ioctl. On a kernel without the ioctls
+  both return `ErrNotSupported`.
+
 ## [0.9.0] - 2026-12-14
 
 ### Added
@@ -301,7 +316,8 @@ follows [Semantic Versioning](https://semver.org/).
   listing/clearing/killing through `/dev/pf` ioctls with cgo, for FreeBSD
   13.x and 14.x.
 
-[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/zombocoder/go-freebsd-pf/compare/v0.6.0...v0.7.0

@@ -88,7 +88,15 @@ package pf
 #define PF_REASS_NODF 0x02
 #endif
 
-#if GOPF_STATUS_NV || GOPF_RULE_NV || GOPF_STATES_KILL_NV || GOPF_ETHER || GOPF_REASS
+// DIOCGETSYNCOOKIES and DIOCSETSYNCOOKIES ("set syncookies") came with
+// FreeBSD 13.0.
+#ifdef DIOCGETSYNCOOKIES
+#define GOPF_SYNCOOKIES 1
+#else
+#define GOPF_SYNCOOKIES 0
+#endif
+
+#if GOPF_STATUS_NV || GOPF_RULE_NV || GOPF_STATES_KILL_NV || GOPF_ETHER || GOPF_REASS || GOPF_SYNCOOKIES
 // nvlist ioctl plumbing (libnv). nvlist_get_* abort() on a missing key,
 // so every read goes through a helper that checks existence first.
 
@@ -794,6 +802,75 @@ static int gopf_get_reass(int fd, u_int32_t *v) {
 }
 #endif
 
+// gopf_get_syncookies / gopf_set_syncookies: "set syncookies", through
+// the nvlist ioctls (the only interface there is). The kernel's reply
+// must carry the four settings; one without them fails with EBADMSG.
+// Without the ioctls they fail with ENOTTY (ErrNotSupported).
+#if GOPF_SYNCOOKIES
+static int gopf_get_syncookies(int fd, int *enabled, int *adaptive,
+    uint64_t *hi, uint64_t *lo, uint64_t *halfopen) {
+	nvlist_t *in, *out;
+	int rv, err;
+
+	in = nvlist_create(0);
+	rv = gopf_nv_ioctl(fd, DIOCGETSYNCOOKIES, in, &out);
+	err = errno;
+	nvlist_destroy(in);
+	if (rv != 0) {
+		errno = err;
+		return -1;
+	}
+	if (!nvlist_exists_bool(out, "enabled") ||
+	    !nvlist_exists_bool(out, "adaptive") ||
+	    !nvlist_exists_number(out, "highwater") ||
+	    !nvlist_exists_number(out, "lowwater")) {
+		nvlist_destroy(out);
+		errno = EBADMSG;
+		return -1;
+	}
+	*enabled = nvlist_get_bool(out, "enabled");
+	*adaptive = nvlist_get_bool(out, "adaptive");
+	*hi = nvlist_get_number(out, "highwater");
+	*lo = nvlist_get_number(out, "lowwater");
+	*halfopen = gopf_nv_num(out, "halfopen_states");
+	nvlist_destroy(out);
+	return 0;
+}
+
+static int gopf_set_syncookies(int fd, int enabled, int adaptive,
+    uint64_t hi, uint64_t lo) {
+	nvlist_t *in, *out;
+	int rv, err;
+
+	in = nvlist_create(0);
+	nvlist_add_bool(in, "enabled", enabled != 0);
+	nvlist_add_bool(in, "adaptive", adaptive != 0);
+	nvlist_add_number(in, "highwater", hi);
+	nvlist_add_number(in, "lowwater", lo);
+	rv = gopf_nv_ioctl(fd, DIOCSETSYNCOOKIES, in, &out);
+	err = errno;
+	nvlist_destroy(in);
+	if (rv != 0) {
+		errno = err;
+		return -1;
+	}
+	nvlist_destroy(out);
+	return 0;
+}
+#else
+static int gopf_get_syncookies(int fd, int *enabled, int *adaptive,
+    uint64_t *hi, uint64_t *lo, uint64_t *halfopen) {
+	errno = ENOTTY;
+	return -1;
+}
+
+static int gopf_set_syncookies(int fd, int enabled, int adaptive,
+    uint64_t hi, uint64_t lo) {
+	errno = ENOTTY;
+	return -1;
+}
+#endif
+
 static int pf_get_states_v2(int fd, struct pfioc_states_v2 *ps) {
 	return ioctl(fd, DIOCGETSTATESV2, ps);
 }
@@ -1170,6 +1247,35 @@ func ioctlGetReass(fd int) (uint32, error) {
 		return 0, e
 	}
 	return uint32(v), nil
+}
+
+func ioctlGetSyncookies(fd int) (Syncookies, error) {
+	var en, ad C.int
+	var hi, lo, half C.uint64_t
+	rv, err := C.gopf_get_syncookies(C.int(fd), &en, &ad, &hi, &lo, &half)
+	if e := compatUnsupported(ioctlErr("DIOCGETSYNCOOKIES", rv, err)); e != nil {
+		return Syncookies{}, e
+	}
+	s := Syncookies{Mode: SyncookiesNever, HighWater: uint32(hi), LowWater: uint32(lo), HalfOpenStates: uint32(half)}
+	switch {
+	case en != 0 && ad != 0:
+		s.Mode = SyncookiesAdaptive
+	case en != 0:
+		s.Mode = SyncookiesAlways
+	}
+	return s, nil
+}
+
+func ioctlSetSyncookies(fd int, s Syncookies) error {
+	var en, ad C.int
+	switch s.Mode {
+	case SyncookiesAlways:
+		en = 1
+	case SyncookiesAdaptive:
+		en, ad = 1, 1
+	}
+	rv, err := C.gopf_set_syncookies(C.int(fd), en, ad, C.uint64_t(s.HighWater), C.uint64_t(s.LowWater))
+	return compatUnsupported(ioctlErr("DIOCSETSYNCOOKIES", rv, err))
 }
 
 func ioctlTableDel(fd int, pt *C.struct_pfioc_table) error {

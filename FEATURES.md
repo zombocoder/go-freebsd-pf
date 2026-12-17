@@ -28,6 +28,7 @@ case below cannot be tested in CI.
 | `ListInterfaces()` (names and `set skip` flags) | ✅ `DIOCIGETIFACES` | ✅ same |
 | `SetReassemble(Reassemble)`, `Reassemble()` | ✅ 14.x: `DIOCSETREASS`, `DIOCGETSTATUSNV` `reass`; 13.x: `ErrNotSupported` | ✅ same |
 | `Limit(Limit)`, `SetLimit(Limit, uint32)` (states, src-nodes, frags, table-entries) | ✅ `DIOCGETLIMIT`, `DIOCSETLIMIT` | ✅ same |
+| `Syncookies()`, `SetSyncookies(Syncookies)` (mode, watermarks, half-open states) | ✅ `DIOCGETSYNCOOKIES`, `DIOCSETSYNCOOKIES` | ✅ same |
 
 `Status` returns running flag, since, debug level, host id, status interface,
 state and source-node counts, the PFRES counters (`pfctl -s info` "Counters"),
